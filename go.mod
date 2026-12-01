@@ -9,7 +9,7 @@ require (
 	github.com/google/gops v0.3.29
 	github.com/holoplot/go-avahi v1.1.0
 	github.com/kelseyhightower/envconfig v1.4.0
-	github.com/moby/moby/api v1.56.1
+	github.com/moby/moby/api v1.57.0
 	github.com/moby/moby/client v0.6.2
 	golang.org/x/net v0.62.0
 	honnef.co/go/netdb v0.0.0-20210921115105-e902e863d85d
