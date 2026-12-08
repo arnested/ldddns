@@ -1,6 +1,6 @@
 module ldddns.arnested.dk
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/carlmjohnson/versioninfo v0.22.5
