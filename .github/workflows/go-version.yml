@@ -3,7 +3,9 @@ name: Go version update
 on:
   workflow_dispatch:
   schedule:
-    - cron: '45 * * * *'
+    # Go releases are usually tagged between 15:00 and 20:00 UTC.
+    # An hourly check in that window opens the pull request the same evening.
+    - cron: '45 15-20 * * *'
 
 permissions:
   contents: read
