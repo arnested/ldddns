@@ -3,7 +3,7 @@ name: Go version update
 on:
   workflow_dispatch:
   schedule:
-    - cron: '45 * * * *'
+    - cron: '45 4 * * *'
 
 permissions:
   contents: read

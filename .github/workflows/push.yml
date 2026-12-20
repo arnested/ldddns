@@ -2,7 +2,7 @@
 on: push
 name: Build and test
 permissions:
-  contents: write
+  contents: read
 jobs:
   generated:
     name: Check generated code is up to date
@@ -24,6 +24,9 @@ jobs:
   build_and_test:
     name: Build and test
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -49,7 +52,7 @@ jobs:
       - name: Upload coverage report to Codecov
         uses: codecov/codecov-action@v7
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          use_oidc: true
       - name: Build changelog
         run: go tool chglog init
       - name: Run GoReleaser

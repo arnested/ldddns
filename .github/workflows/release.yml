@@ -102,7 +102,7 @@ jobs:
         uses: actions/deploy-pages@v5
       - name: Post status to Google Chat
         if: ${{ always() }}
-        uses: containrrr/shoutrrr-action@v1.0.115
+        uses: containrrr/shoutrrr-action@v1.0.116
         with:
           url: "${{ secrets.WATCHTOWER_NOTIFICATION_URL }}"
           message: "Released `${{ github.repository }}`@`${{ github.event.workflow_run.head_sha }}` as ${{ steps.version.outputs.tag }}: *${{ job.status }}*."
