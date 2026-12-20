@@ -42,10 +42,8 @@ jobs:
         run: go version
       - name: run go install to warm proxy.go.dev
         run: go install ${{ steps.go-version.outputs.module }}@${{ steps.version.outputs.tag }}
-      - name: Install changelog management tool
-        run: go install github.com/goreleaser/chglog/cmd/chglog@main
       - name: Build changelog
-        run: chglog init
+        run: go tool chglog init
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -93,7 +91,7 @@ jobs:
       - name: Add favicons to GitHub Pages
         run: cp -vR page/favicons site/
       - name: Add changelog to GitHub Pages
-        run: chglog format --template deb --output site/changelog
+        run: go tool chglog format --template deb --output site/changelog
       - name: Upload site files as artifact
         id: deployment
         uses: actions/upload-pages-artifact@v5

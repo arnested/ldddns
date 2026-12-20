@@ -50,10 +50,8 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-      - name: Install changelog management tool
-        run: go install github.com/goreleaser/chglog/cmd/chglog@main
       - name: Build changelog
-        run: chglog init
+        run: go tool chglog init
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -74,10 +72,8 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-      - name: Install nilaway
-        run: go install go.uber.org/nilaway/cmd/nilaway@latest
       - name: Run nilaway
-        run: nilaway ./...
+        run: go tool nilaway ./...
 
   license_check:
     name: License check
@@ -88,11 +84,9 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-      - name: Install wwhrd
-        run: go install github.com/frapposelli/wwhrd@latest
       - name: go mod vendor
         env:
           GO111MODULE: 'on'
         run: go mod vendor
       - name: wwhrd check
-        run: wwhrd check
+        run: go tool wwhrd check
