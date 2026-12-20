@@ -12,10 +12,14 @@ permissions:
   pages: write
 jobs:
   bump-version:
+    # workflow_run fires on every completed run, also a failed one.
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
+          # Release the commit that the build tested, not the branch tip.
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           clean: true
           persist-credentials: false
@@ -103,4 +107,4 @@ jobs:
         uses: containrrr/shoutrrr-action@v1.0.115
         with:
           url: "${{ secrets.WATCHTOWER_NOTIFICATION_URL }}"
-          message: "Released `${{ github.repository }}`@`${{ github.sha }}` as ${{ steps.version.outputs.tag }}: *${{ job.status }}*."
+          message: "Released `${{ github.repository }}`@`${{ github.event.workflow_run.head_sha }}` as ${{ steps.version.outputs.tag }}: *${{ job.status }}*."
