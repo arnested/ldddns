@@ -89,6 +89,32 @@ func TestHostnames(t *testing.T) {
 	}
 }
 
+// TestHostnamesUnknownLookup tests that Hostnames ignores lookups that it does
+// not know, also when they are shorter than the "env:" and "label:" prefixes.
+func TestHostnamesUnknownLookup(t *testing.T) {
+	t.Parallel()
+
+	data, err := containerData()
+	if err != nil {
+		t.Fatalf("getting test data: %s", err)
+	}
+
+	for _, lookup := range []string{"", "foo", "label", "unknown:foo"} {
+		t.Run(lookup, func(t *testing.T) {
+			t.Parallel()
+
+			hostnames, err := hostname.Hostnames(*data, []string{lookup, "containerName"})
+			if err != nil {
+				t.Fatalf("Unexpected error getting hostnames: %s", err)
+			}
+
+			if len(hostnames) != 1 || hostnames[0] != "foobar-client-1.local" {
+				t.Errorf("Expected only the container name, got %q", hostnames)
+			}
+		})
+	}
+}
+
 func TestRewriteHostname(t *testing.T) {
 	t.Parallel()
 
