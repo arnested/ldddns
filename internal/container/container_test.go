@@ -157,6 +157,18 @@ func TestServicesEdgeCases(t *testing.T) {
 	}
 }
 
+// TestServicesInvalidPort tests that Services skips a port without a number
+// and a protocol. Docker JSON with an empty port key gives such a port.
+func TestServicesInvalidPort(t *testing.T) {
+	t.Parallel()
+
+	services := createTestContainerWithPorts(t, `{"": [], "80/tcp": []}`).Services()
+
+	if len(services) != 1 || services["_http._tcp"] != 80 {
+		t.Errorf("Expected only the http service, got %v", services)
+	}
+}
+
 func createTestContainerWithPorts(t *testing.T, ports string) internalContainer.Container {
 	t.Helper()
 

@@ -22,7 +22,24 @@ const (
 	inspectOneoff     = `{"Id":"abc123","Name":"/test",` +
 		`"Config":{"Labels":{"com.docker.compose.oneoff":"True"}},` +
 		`"NetworkSettings":{"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
+	inspectWithIP = `{"Id":"abc123","Name":"/test","Config":{"Env":["VIRTUAL_HOST=web.local"],"Labels":{}},` +
+		`"NetworkSettings":{"Ports":{"80/tcp":[]},"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
 )
+
+// startCalls returns the Avahi calls that add the inspectWithIP container
+// to an existing entry group.
+func startCalls() []string {
+	return []string{
+		"AddAddress web.local 172.17.0.2",
+		"AddAddress test.local 172.17.0.2",
+		"AddService test _http._tcp local web.local 80",
+		"Commit",
+	}
+}
+
+func testConfig() Config {
+	return Config{HostnameLookup: []string{"env:VIRTUAL_HOST", "containerName"}}
+}
 
 // fakeDocker is a fake Docker API. It answers container list and inspect
 // requests and streams the events it reads from its events channel.
@@ -40,7 +57,8 @@ type fakeDocker struct {
 	inspected atomic.Int32
 }
 
-func (f *fakeDocker) client(t *testing.T) *client.Client {
+// start starts the fake Docker API and returns its URL.
+func (f *fakeDocker) start(t *testing.T) string {
 	t.Helper()
 
 	mux := http.NewServeMux()
@@ -51,7 +69,19 @@ func (f *fakeDocker) client(t *testing.T) *client.Client {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	docker, err := client.New(client.WithHost(server.URL), client.WithAPIVersion(client.MaxAPIVersion))
+	return server.URL
+}
+
+func (f *fakeDocker) client(t *testing.T) *client.Client {
+	t.Helper()
+
+	return newDockerClient(t, f.start(t))
+}
+
+func newDockerClient(t *testing.T, url string) *client.Client {
+	t.Helper()
+
+	docker, err := client.New(client.WithHost(url), client.WithAPIVersion(client.MaxAPIVersion))
 	if err != nil {
 		t.Fatalf("creating docker client: %v", err)
 	}
@@ -171,6 +201,104 @@ func TestHandleContainerStart(t *testing.T) {
 	}
 }
 
+// TestHandleContainerLifecycle follows a container from start to destroy.
+func TestHandleContainerLifecycle(t *testing.T) {
+	t.Parallel()
+
+	avahiDaemon := newFakeAvahi(t)
+	egs := avahiDaemon.entryGroups(t)
+	docker := (&fakeDocker{inspect: inspectWithIP}).client(t)
+
+	steps := []struct {
+		status   events.Action
+		expected []string
+	}{
+		{status: "start", expected: append([]string{"EntryGroupNew"}, startCalls()...)},
+		{status: "pause", expected: []string{"Reset"}},
+		{status: "unpause", expected: startCalls()},
+		// A second start must replace the entries, not add to them.
+		{status: "start", expected: append([]string{"Reset"}, startCalls()...)},
+		{status: "die", expected: []string{"Reset"}},
+		{status: "destroy", expected: []string{"Free"}},
+	}
+
+	for _, step := range steps {
+		err := handleContainer(t.Context(), docker, testContainerID, egs, step.status, testConfig())
+		if err != nil {
+			t.Fatalf("Expected no error from %q, got %v", step.status, err)
+		}
+
+		assertCalls(t, avahiDaemon, step.expected...)
+	}
+}
+
+func TestHandleContainerAvahiFails(t *testing.T) {
+	t.Parallel()
+
+	for _, method := range []string{"EntryGroupNew", "IsEmpty", "Reset"} {
+		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+
+			avahiDaemon := newFakeAvahi(t)
+			egs := avahiDaemon.entryGroups(t)
+			docker := (&fakeDocker{inspect: inspectWithIP}).client(t)
+
+			// Reset runs only for a group with entries, so add some first.
+			err := handleContainer(t.Context(), docker, "existing", egs, "start", testConfig())
+			if err != nil {
+				t.Fatalf("Expected no error, got %v", err)
+			}
+
+			avahiDaemon.setFailing(method)
+
+			containerID := "existing"
+			if method == "EntryGroupNew" {
+				containerID = "new"
+			}
+
+			err = handleContainer(t.Context(), docker, containerID, egs, "start", testConfig())
+			if err == nil {
+				t.Errorf("Expected an error when %s fails", method)
+			}
+
+			if !egs.mutex.TryLock() {
+				t.Fatal("Expected handleContainer to release the lock when it fails")
+			}
+
+			egs.mutex.Unlock()
+		})
+	}
+}
+
+// TestHandleExistingContainersContinuesOnError tests that one bad container
+// does not stop ldddns from handling the next one.
+func TestHandleExistingContainersContinuesOnError(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeDocker{inspect: "", containers: 2}
+
+	handleExistingContainers(t.Context(), Config{}, fake.client(t), newEntryGroups(nil))
+
+	if got := fake.inspected.Load(); got != 2 {
+		t.Errorf("Expected 2 inspected containers, got %d", got)
+	}
+}
+
+func TestHandleExistingContainersListFails(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+
+	egs := newEntryGroups(nil)
+
+	handleExistingContainers(t.Context(), Config{}, newDockerClient(t, server.URL), egs)
+
+	if len(egs.groups) != 0 {
+		t.Error("Expected no entry groups")
+	}
+}
+
 func TestHandleExistingContainers(t *testing.T) {
 	t.Parallel()
 
@@ -287,6 +415,65 @@ func TestListenStopsWhenIdle(t *testing.T) {
 	case <-time.After(testTimeout):
 		t.Fatal("Expected listen to return when the context is cancelled")
 	}
+}
+
+// TestListenContinuesOnError tests that a container that fails does not stop
+// listen from handling the next event.
+func TestListenContinuesOnError(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	inspected := make(chan struct{}, 2)
+	fake := &fakeDocker{
+		events:    make(chan string, 2),
+		onInspect: func() { inspected <- struct{}{} },
+	}
+	docker := fake.client(t)
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		listen(ctx, Config{}, docker, newEntryGroups(nil), time.Now())
+	}()
+
+	for range 2 {
+		fake.events <- `{"Type":"container","Action":"start","Actor":{"ID":"abc123"}}`
+
+		select {
+		case <-inspected:
+		case <-time.After(testTimeout):
+			t.Fatal("Expected listen to handle the start event")
+		}
+	}
+
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(testTimeout):
+		t.Fatal("Expected listen to return when the context is cancelled")
+	}
+}
+
+// TestListenPanicsWhenDockerFails tests that ldddns stops when it loses
+// Docker, so that systemd can restart it.
+func TestListenPanicsWhenDockerFails(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+
+	defer func() {
+		if recover() == nil {
+			t.Error("Expected listen to panic when the event stream fails")
+		}
+	}()
+
+	listen(t.Context(), Config{}, newDockerClient(t, server.URL), newEntryGroups(nil), time.Now())
 }
 
 func TestLogStateChanges(t *testing.T) {
