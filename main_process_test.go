@@ -131,6 +131,8 @@ func TestMainStart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected a clean shutdown, got %v: %s", err, stderr)
 	}
+
+	assertNotification(t, notifications, "STOPPING=1")
 }
 
 func TestMainStartFails(t *testing.T) {
