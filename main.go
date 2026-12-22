@@ -61,7 +61,7 @@ func main() {
 		panic(fmt.Errorf("could not read environment config: %w", err))
 	}
 
-	gops(config.Gops)
+	defer gops(config.Gops)()
 
 	docker, err := client.New(client.FromEnv)
 	if err != nil {
@@ -155,16 +155,19 @@ func getVersion() string {
 	return version
 }
 
-// gops starts the gops agent if the config option is set.
-func gops(start bool) {
+// gops starts the gops agent if the config option is set. It returns a
+// function that closes the agent.
+func gops(start bool) func() {
 	if !start {
-		return
+		return func() {}
 	}
 
-	err := agent.Listen(agent.Options{
-		ShutdownCleanup: true, // automatically closes on os.Interrupt
-	})
+	// Do not set ShutdownCleanup. With it, the agent exits the process on
+	// SIGTERM and does not wait for main to shut down.
+	err := agent.Listen(agent.Options{})
 	if err != nil {
 		panic(fmt.Errorf("could not start gops agent: %w", err))
 	}
+
+	return agent.Close
 }
