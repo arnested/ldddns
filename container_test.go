@@ -34,6 +34,8 @@ type fakeDocker struct {
 	containers int
 	// onInspect runs before each inspect response.
 	onInspect func()
+	// onStream runs when an event stream is open.
+	onStream  func()
 	events    chan string
 	inspected atomic.Int32
 }
@@ -97,6 +99,10 @@ func (f *fakeDocker) streamEvents(writer http.ResponseWriter, request *http.Requ
 
 	controller := http.NewResponseController(writer)
 	_ = controller.Flush()
+
+	if f.onStream != nil {
+		f.onStream()
+	}
 
 	for {
 		select {
@@ -237,6 +243,41 @@ func TestListen(t *testing.T) {
 	case <-inspected:
 	case <-time.After(testTimeout):
 		t.Fatal("Expected listen to handle the start event")
+	}
+
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(testTimeout):
+		t.Fatal("Expected listen to return when the context is cancelled")
+	}
+}
+
+// TestListenStopsWhenIdle tests the normal shutdown: the context is cancelled
+// while listen waits for the next event.
+func TestListenStopsWhenIdle(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	streaming := make(chan struct{})
+	fake := &fakeDocker{onStream: func() { close(streaming) }}
+	docker := fake.client(t)
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		listen(ctx, Config{}, docker, newEntryGroups(nil), time.Now())
+	}()
+
+	select {
+	case <-streaming:
+	case <-time.After(testTimeout):
+		t.Fatal("Expected listen to open the event stream")
 	}
 
 	cancel()
