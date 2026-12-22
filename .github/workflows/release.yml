@@ -11,10 +11,15 @@ permissions:
   id-token: write
   pages: write
 jobs:
-  bump-version:
+  release:
+    name: Tag and publish
     # workflow_run fires on every completed run, also a failed one.
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
+    # One release at a time, so the next job sees the tag of the one before.
+    concurrency:
+      group: release
+      queue: max
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,9 +28,21 @@ jobs:
           fetch-depth: 0
           clean: true
           persist-credentials: false
+      - name: Look for a newer release
+        id: newer
+        # The tests of a newer commit can finish first, and a person can run
+        # old tests again. The older commit must not become the latest version.
+        # A tag on the commit itself is fine, because a failed release leaves one.
+        run: |
+          tags=$(git tag --list 'v*' --contains HEAD | grep -vxF -f <(git tag --points-at HEAD) || true)
+          if [ -n "$tags" ]; then
+            echo "::notice::Skipping the release, because a newer version has this commit."
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: arnested/go-version-action@v2
         id: go-version
       - name: Bump version and push tag
+        if: steps.newer.outputs.found != 'true'
         uses: anothrNick/github-tag-action@1.75.0
         id: version
         env:
@@ -35,38 +52,48 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           RELEASE_BRANCHES: main
       - name: Setup Go
+        if: steps.newer.outputs.found != 'true'
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
       - name: go version
+        if: steps.newer.outputs.found != 'true'
         run: go version
       - name: run go install to warm proxy.go.dev
+        if: steps.newer.outputs.found != 'true'
         run: go install ${{ steps.go-version.outputs.module }}@${{ steps.version.outputs.tag }}
       - name: Build changelog
+        if: steps.newer.outputs.found != 'true'
         run: go tool chglog init
       - name: Run GoReleaser
+        if: steps.newer.outputs.found != 'true'
         uses: goreleaser/goreleaser-action@v7
         with:
           args: release
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Import GPG signing key
+        if: steps.newer.outputs.found != 'true'
         run: |
           mkdir -m 0700 ~/.gnupg/
           printf -- "${{ secrets.GPG_SIGNING_KEY }}" > ~/.gnupg/private-key.asc
           gpg --import --no-tty --batch --yes ~/.gnupg/private-key.asc
       - name: Copy deb packages into build area
+        if: steps.newer.outputs.found != 'true'
         run: |
           mkdir -p site
           cp -v dist/*.deb site/
       - name: Make sure GitHub Pages doesn't use Jekyll
+        if: steps.newer.outputs.found != 'true'
         run: touch site/.nojekyll
       - name: Scan packages
+        if: steps.newer.outputs.found != 'true'
         run: |
           apt-ftparchive packages . > Packages
           gzip -k -f Packages
         working-directory: site
       - name: apt-ftparchive release
+        if: steps.newer.outputs.found != 'true'
         run: |
           apt-ftparchive -o APT::FTPArchive::Release::Origin="Arne Jørgensen" -o APT::FTPArchive::Release::Label="${{ steps.go-version.outputs.module }}" release . > Release
           echo "Changelogs: $(gh api /repos/\{owner\}/\{repo\}/pages --jq .html_url)changelog?path=@CHANGEPATH@" >> Release
@@ -76,6 +103,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: BaileyJM02/markdown-to-pdf@v1.2.0
+        if: steps.newer.outputs.found != 'true'
         with:
           input_path: index.md
           output_dir: site/
@@ -83,25 +111,31 @@ jobs:
           build_pdf: false
           template: page/template.html
       - name: Fix link / package name in GitHub Pages
+        if: steps.newer.outputs.found != 'true'
         run: |
           DEB=$(grep linux_amd64.deb dist/checksums.txt | awk '{print $2}')
           sed -i "s/ldddns_.*_linux_amd64.deb/<a href=\"https:\/\/github.com\/arnested\/ldddns\/releases\/latest\/download\/${DEB}\">${DEB}<\/a>/" site/index.html
       - name: Add install script to GitHub Pages
+        if: steps.newer.outputs.found != 'true'
         run: cp -v install.sh site/install.sh
       - name: Add favicons to GitHub Pages
+        if: steps.newer.outputs.found != 'true'
         run: cp -vR page/favicons site/
       - name: Add changelog to GitHub Pages
+        if: steps.newer.outputs.found != 'true'
         run: go tool chglog format --template deb --output site/changelog
       - name: Upload site files as artifact
+        if: steps.newer.outputs.found != 'true'
         id: deployment
         uses: actions/upload-pages-artifact@v5
         with:
           path: site/
           include-hidden-files: true
       - name: Deploy to GitHub Pages
+        if: steps.newer.outputs.found != 'true'
         uses: actions/deploy-pages@v5
       - name: Post status to Google Chat
-        if: ${{ always() }}
+        if: ${{ always() && steps.newer.outputs.found != 'true' }}
         uses: containrrr/shoutrrr-action@v1.0.116
         with:
           url: "${{ secrets.WATCHTOWER_NOTIFICATION_URL }}"
