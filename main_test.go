@@ -121,8 +121,8 @@ func TestGops(t *testing.T) {
 	// Test that gops with start=false doesn't panic
 	gops(false)
 
-	// We can't easily test start=true without actually starting the agent
-	// which could conflict with other tests or require cleanup
+	// TestMainStart tests start=true in a separate process, because the agent
+	// cannot be started more than once in a process.
 }
 
 func TestNewEntryGroups(t *testing.T) {

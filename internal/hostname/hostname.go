@@ -2,6 +2,7 @@ package hostname
 
 import (
 	"regexp"
+	"strings"
 
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
@@ -17,15 +18,12 @@ func Hostnames(containerInfo container.Container, hostnameLookup []string) ([]st
 	var hostnames []string
 
 	for _, lookup := range hostnameLookup {
-		switch {
-		case lookup == "containerName":
+		if lookup == "containerName" {
 			hostnames = append(hostnames, containerInfo.Name()+tld)
-
-		case lookup[0:4] == "env:":
-			hostnames = append(hostnames, containerInfo.HostnamesFromEnv(lookup[4:])...)
-
-		case lookup[0:6] == "label:":
-			hostnames = append(hostnames, containerInfo.HostnamesFromLabel(lookup[6:])...)
+		} else if envName, ok := strings.CutPrefix(lookup, "env:"); ok {
+			hostnames = append(hostnames, containerInfo.HostnamesFromEnv(envName)...)
+		} else if label, ok := strings.CutPrefix(lookup, "label:"); ok {
+			hostnames = append(hostnames, containerInfo.HostnamesFromLabel(label)...)
 		}
 	}
 

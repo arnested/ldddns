@@ -122,7 +122,9 @@ func sdNotify(state string, version string, config Config) error {
 		return fmt.Errorf("could not marshal config as JSON: %w", err)
 	}
 
-	_, err = daemon.SdNotify(true, fmt.Sprintf(
+	// Keep NOTIFY_SOCKET in the environment, because ldddns notifies systemd
+	// both when it is ready and when it stops.
+	_, err = daemon.SdNotify(false, fmt.Sprintf(
 		"%s\nSTATUS=version %s; %s",
 		state,
 		version,
