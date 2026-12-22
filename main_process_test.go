@@ -96,6 +96,7 @@ func TestMainStart(t *testing.T) {
 		onStream:   func() { close(streaming) },
 	}
 	socket, notifications := listenForNotifications(t)
+	gopsDir := t.TempDir()
 
 	cmd, stderr := mainCommand(t, "start",
 		client.EnvOverrideHost+"="+strings.Replace(docker.start(t), "http://", "tcp://", 1),
@@ -103,7 +104,7 @@ func TestMainStart(t *testing.T) {
 		"DBUS_SYSTEM_BUS_ADDRESS="+avahiDaemon.address,
 		"NOTIFY_SOCKET="+socket,
 		"LDDDNS_GOPS=true",
-		"GOPS_CONFIG_DIR="+t.TempDir(),
+		"GOPS_CONFIG_DIR="+gopsDir,
 	)
 
 	err := cmd.Start()
@@ -133,6 +134,16 @@ func TestMainStart(t *testing.T) {
 	}
 
 	assertNotification(t, notifications, "STOPPING=1")
+
+	// The gops agent keeps a file for each process until it closes.
+	files, err := os.ReadDir(gopsDir)
+	if err != nil {
+		t.Fatalf("reading the gops directory: %v", err)
+	}
+
+	if len(files) != 0 {
+		t.Errorf("Expected ldddns to close the gops agent, found %v", files)
+	}
 }
 
 func TestMainStartFails(t *testing.T) {
