@@ -170,10 +170,9 @@ func listen(ctx context.Context, config Config, docker *client.Client, egs *entr
 
 	for {
 		select {
-		case <-ctx.Done():
-			return
 		case err := <-result.Err:
-			// A cancelled context closes the event stream with an error.
+			// A cancelled context always ends the event stream with an
+			// error, so there is no separate case for ctx.Done().
 			if ctx.Err() != nil {
 				return
 			}

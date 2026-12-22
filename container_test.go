@@ -183,9 +183,21 @@ func TestHandleExistingContainersStopsOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	fake := &fakeDocker{inspect: inspectWithoutIPs, containers: 2, onInspect: cancel}
+	done := make(chan struct{})
+	fake := &fakeDocker{
+		inspect:    inspectWithoutIPs,
+		containers: 2,
+		// The response waits until handleExistingContainers returns, so the
+		// cancel always interrupts the inspect request.
+		onInspect: func() {
+			cancel()
+
+			<-done
+		},
+	}
 
 	handleExistingContainers(ctx, Config{}, fake.client(t), newEntryGroups(nil))
+	close(done)
 
 	if got := fake.inspected.Load(); got != 1 {
 		t.Errorf("Expected 1 inspected container before the cancel, got %d", got)
@@ -199,14 +211,19 @@ func TestListen(t *testing.T) {
 	defer cancel()
 
 	inspected := make(chan struct{}, 1)
+	done := make(chan struct{})
 	fake := &fakeDocker{
-		inspect:   inspectWithoutIPs,
-		events:    make(chan string, 1),
-		onInspect: func() { inspected <- struct{}{} },
+		inspect: inspectWithoutIPs,
+		events:  make(chan string, 1),
+		// The response waits until listen returns, so the cancel always
+		// interrupts the inspect request.
+		onInspect: func() {
+			inspected <- struct{}{}
+
+			<-done
+		},
 	}
 	docker := fake.client(t)
-
-	done := make(chan struct{})
 
 	go func() {
 		defer close(done)
