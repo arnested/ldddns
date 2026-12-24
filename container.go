@@ -29,7 +29,7 @@ func handleContainer(
 		return nil
 	}
 
-	if status == "die" || status == "kill" || status == "pause" {
+	if status == "die" || status == "pause" {
 		return resetContainer(egs, containerID)
 	}
 
@@ -157,7 +157,6 @@ func listen(ctx context.Context, config Config, docker *client.Client, egs *entr
 	filter.Add("type", "container")
 	filter.Add("event", "destroy")
 	filter.Add("event", "die")
-	filter.Add("event", "kill")
 	filter.Add("event", "pause")
 	filter.Add("event", "start")
 	filter.Add("event", "unpause")

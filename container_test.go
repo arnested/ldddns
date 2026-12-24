@@ -149,7 +149,7 @@ func (f *fakeDocker) streamEvents(writer http.ResponseWriter, request *http.Requ
 func TestHandleContainerStopEvents(t *testing.T) {
 	t.Parallel()
 
-	for _, status := range []string{"destroy", "die", "kill", "pause"} {
+	for _, status := range []string{"destroy", "die", "pause"} {
 		t.Run(status, func(t *testing.T) {
 			t.Parallel()
 
