@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/gops/agent"
 	"github.com/moby/moby/client"
 )
 
@@ -148,37 +150,26 @@ func TestMainStart(t *testing.T) {
 	}
 }
 
-// TestMainStartListFails tests that ldddns stops when Docker cannot list the
+// TestRunListFails tests that ldddns stops when Docker cannot list the
 // containers, so that systemd can restart it.
-func TestMainStartListFails(t *testing.T) {
-	t.Parallel()
+func TestRunListFails(t *testing.T) {
+	t.Setenv("NOTIFY_SOCKET", "")
 
 	server := httptest.NewServer(http.NotFoundHandler())
 	defer server.Close()
 
-	cmd, stderr := mainCommand(t, "start",
-		client.EnvOverrideHost+"="+strings.Replace(server.URL, "http://", "tcp://", 1),
-		client.EnvOverrideAPIVersion+"="+client.MaxAPIVersion,
-		"DBUS_SYSTEM_BUS_ADDRESS="+newFakeAvahi(t).address,
-	)
-	cmd.Stdout = stderr
+	defer func() {
+		if got := fmt.Sprint(recover()); !strings.Contains(got, "getting container list") {
+			t.Errorf("Expected run to panic with the list error, got %q", got)
+		}
+	}()
 
-	err := cmd.Run()
-	if err == nil {
-		t.Error("Expected ldddns to fail")
-	}
-
-	if !strings.Contains(stderr.String(), "getting container list") {
-		t.Errorf("Expected the output to contain the list error, got %q", stderr)
-	}
+	run(t.Context(), "1.2.3", Config{}, newDockerClient(t, server.URL), newEntryGroups(nil))
 }
 
-// TestMainStartWithoutGops tests that ldddns continues when the gops agent
-// cannot start. An invalid Docker host stops the process after that.
-func TestMainStartWithoutGops(t *testing.T) {
-	t.Parallel()
-
-	// A file cannot hold the files of the agent.
+// TestGopsFails tests that ldddns continues when the gops agent cannot start.
+func TestGopsFails(t *testing.T) {
+	// The agent cannot make its directory at the path of a file.
 	gopsDir := filepath.Join(t.TempDir(), "file")
 
 	err := os.WriteFile(gopsDir, nil, 0o600)
@@ -186,23 +177,19 @@ func TestMainStartWithoutGops(t *testing.T) {
 		t.Fatalf("writing the file: %v", err)
 	}
 
-	cmd, stderr := mainCommand(t, "start",
-		client.EnvOverrideHost+"=invalid",
-		"LDDDNS_GOPS=true",
-		"GOPS_CONFIG_DIR="+gopsDir,
-	)
-	cmd.Stdout = stderr
+	t.Setenv("GOPS_CONFIG_DIR", gopsDir)
 
-	err = cmd.Run()
-	if err == nil {
-		t.Error("Expected ldddns to fail on the invalid Docker host")
+	gops(true)()
+
+	// A second start fails if the first one left the port of the agent open.
+	t.Setenv("GOPS_CONFIG_DIR", t.TempDir())
+
+	err = agent.Listen(agent.Options{})
+	if err != nil {
+		t.Errorf("Expected gops to close the agent, got %v", err)
 	}
 
-	for _, expected := range []string{"could not start gops agent", "cannot create docker client"} {
-		if !strings.Contains(stderr.String(), expected) {
-			t.Errorf("Expected the output to contain %q, got %q", expected, stderr)
-		}
-	}
+	agent.Close()
 }
 
 func TestMainStartFails(t *testing.T) {
