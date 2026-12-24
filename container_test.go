@@ -281,7 +281,10 @@ func TestHandleExistingContainersContinuesOnError(t *testing.T) {
 
 	fake := &fakeDocker{inspect: "", containers: 2}
 
-	handleExistingContainers(t.Context(), Config{}, fake.client(t), newEntryGroups(nil))
+	err := handleExistingContainers(t.Context(), Config{}, fake.client(t), newEntryGroups(nil))
+	if err != nil {
+		t.Errorf("Expected no error, got %v", err)
+	}
 
 	if got := fake.inspected.Load(); got != 2 {
 		t.Errorf("Expected 2 inspected containers, got %d", got)
@@ -296,7 +299,10 @@ func TestHandleExistingContainersListFails(t *testing.T) {
 
 	egs := newEntryGroups(nil)
 
-	handleExistingContainers(t.Context(), Config{}, newDockerClient(t, server.URL), egs)
+	err := handleExistingContainers(t.Context(), Config{}, newDockerClient(t, server.URL), egs)
+	if err == nil {
+		t.Error("Expected an error when Docker cannot list the containers")
+	}
 
 	if len(egs.groups) != 0 {
 		t.Error("Expected no entry groups")
@@ -308,7 +314,10 @@ func TestHandleExistingContainers(t *testing.T) {
 
 	fake := &fakeDocker{inspect: inspectWithoutIPs, containers: 2}
 
-	handleExistingContainers(t.Context(), Config{}, fake.client(t), newEntryGroups(nil))
+	err := handleExistingContainers(t.Context(), Config{}, fake.client(t), newEntryGroups(nil))
+	if err != nil {
+		t.Errorf("Expected no error, got %v", err)
+	}
 
 	if got := fake.inspected.Load(); got != 2 {
 		t.Errorf("Expected 2 inspected containers, got %d", got)
@@ -334,8 +343,13 @@ func TestHandleExistingContainersStopsOnCancel(t *testing.T) {
 		},
 	}
 
-	handleExistingContainers(ctx, Config{}, fake.client(t), newEntryGroups(nil))
+	err := handleExistingContainers(ctx, Config{}, fake.client(t), newEntryGroups(nil))
+
 	close(done)
+
+	if err != nil {
+		t.Errorf("Expected no error after the cancel, got %v", err)
+	}
 
 	if got := fake.inspected.Load(); got != 1 {
 		t.Errorf("Expected 1 inspected container before the cancel, got %d", got)

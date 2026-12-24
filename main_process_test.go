@@ -6,6 +6,8 @@ import (
 	"errors"
 	"flag"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -143,6 +145,31 @@ func TestMainStart(t *testing.T) {
 
 	if len(files) != 0 {
 		t.Errorf("Expected ldddns to close the gops agent, found %v", files)
+	}
+}
+
+// TestMainStartListFails tests that ldddns stops when Docker cannot list the
+// containers, so that systemd can restart it.
+func TestMainStartListFails(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+
+	cmd, stderr := mainCommand(t, "start",
+		client.EnvOverrideHost+"="+strings.Replace(server.URL, "http://", "tcp://", 1),
+		client.EnvOverrideAPIVersion+"="+client.MaxAPIVersion,
+		"DBUS_SYSTEM_BUS_ADDRESS="+newFakeAvahi(t).address,
+	)
+	cmd.Stdout = stderr
+
+	err := cmd.Run()
+	if err == nil {
+		t.Error("Expected ldddns to fail")
+	}
+
+	if !strings.Contains(stderr.String(), "getting container list") {
+		t.Errorf("Expected the output to contain the list error, got %q", stderr)
 	}
 }
 

@@ -86,17 +86,25 @@ func main() {
 	}
 	defer avahiServer.Close()
 
-	egs := newEntryGroups(avahiServer)
+	run(ctx, version, config, docker, newEntryGroups(avahiServer))
+}
 
+// run handles containers until the context is cancelled.
+func run(ctx context.Context, version string, config Config, docker *client.Client, egs *entryGroups) {
 	started := time.Now()
 
-	err = sdNotify(daemon.SdNotifyReady, version, config)
+	err := sdNotify(daemon.SdNotifyReady, version, config)
 	if err != nil {
 		panic(fmt.Errorf("notifying systemd we're ready: %w", err))
 	}
 
 	// Do the magic work.
-	handleExistingContainers(ctx, config, docker, egs)
+	err = handleExistingContainers(ctx, config, docker, egs)
+	// A cancelled context is a normal shutdown.
+	if err != nil && ctx.Err() == nil {
+		panic(fmt.Errorf("handling existing containers: %w", err))
+	}
+
 	listen(ctx, config, docker, egs, started)
 
 	err = sdNotify(daemon.SdNotifyStopping, version, config)

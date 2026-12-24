@@ -8,6 +8,7 @@ import (
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/holoplot/go-avahi"
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/client"
 	internalContainer "ldddns.arnested.dk/internal/container"
@@ -158,22 +159,36 @@ func ignoreOneoff(containerInfo internalContainer.Container, config Config) bool
 	return true
 }
 
-func handleExistingContainers(ctx context.Context, config Config, docker *client.Client, egs *entryGroups) {
+// handleExistingContainers adds the containers that already run. It returns an
+// error if it cannot list them, because no later event makes up for that.
+func handleExistingContainers(ctx context.Context, config Config, docker *client.Client, egs *entryGroups) error {
 	result, err := docker.ContainerList(ctx, client.ContainerListOptions{})
 	if err != nil {
-		log.Logf(log.PriErr, "getting container list: %v", err)
+		return fmt.Errorf("getting container list: %w", err)
 	}
 
-	for _, container := range result.Items {
+	handleContainers(ctx, config, docker, egs, result.Items)
+
+	return nil
+}
+
+// handleContainers adds each container in a list. It only logs errors, so that
+// one bad container does not stop ldddns from handling the next one.
+func handleContainers(
+	ctx context.Context,
+	config Config,
+	docker *client.Client,
+	egs *entryGroups,
+	containers []container.Summary,
+) {
+	for _, summary := range containers {
 		if ctx.Err() != nil {
 			return
 		}
 
-		err = handleContainer(ctx, docker, container.ID, egs, "start", config)
+		err := handleContainer(ctx, docker, summary.ID, egs, "start", config)
 		if err != nil {
 			log.Logf(log.PriErr, "handling container: %v", err)
-
-			continue
 		}
 	}
 }
