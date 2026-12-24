@@ -66,6 +66,25 @@ Environment=LDDDNS_HOSTNAME_LOOKUP=env:VIRTUAL_HOST,containerName
 Environment=LDDDNS_IGNORE_DOCKER_COMPOSE_ONEOFF=true
 ```
 
+### Debugging with gops
+
+`ldddns` can run an agent for [gops](https://github.com/google/gops), a
+tool that examines Go processes. The agent is off by default. It listens
+on a local TCP port, and the systemd unit blocks TCP. If you turn the
+agent on, allow local TCP in the override file too:
+
+```ini
+[Service]
+Environment=LDDDNS_GOPS=true
+Environment=GOPS_CONFIG_DIR=/run/ldddns
+RuntimeDirectory=ldddns
+PrivateNetwork=no
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET
+```
+
+If the agent cannot start, `ldddns` logs an error and runs without it.
+
 ## Install
 
 For Pop!_OS, Ubuntu, Debian and the like, download the `.deb` package

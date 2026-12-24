@@ -164,7 +164,8 @@ func getVersion() string {
 }
 
 // gops starts the gops agent if the config option is set. It returns a
-// function that closes the agent.
+// function that closes the agent. If the agent cannot start, ldddns runs
+// without it, because the agent is only for debugging.
 func gops(start bool) func() {
 	if !start {
 		return func() {}
@@ -174,7 +175,12 @@ func gops(start bool) func() {
 	// SIGTERM and does not wait for main to shut down.
 	err := agent.Listen(agent.Options{})
 	if err != nil {
-		panic(fmt.Errorf("could not start gops agent: %w", err))
+		log.Logf(log.PriErr, "could not start gops agent: %v", err)
+
+		// The agent can fail after it opened its port.
+		agent.Close()
+
+		return func() {}
 	}
 
 	return agent.Close

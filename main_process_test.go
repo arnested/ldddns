@@ -173,6 +173,38 @@ func TestMainStartListFails(t *testing.T) {
 	}
 }
 
+// TestMainStartWithoutGops tests that ldddns continues when the gops agent
+// cannot start. An invalid Docker host stops the process after that.
+func TestMainStartWithoutGops(t *testing.T) {
+	t.Parallel()
+
+	// A file cannot hold the files of the agent.
+	gopsDir := filepath.Join(t.TempDir(), "file")
+
+	err := os.WriteFile(gopsDir, nil, 0o600)
+	if err != nil {
+		t.Fatalf("writing the file: %v", err)
+	}
+
+	cmd, stderr := mainCommand(t, "start",
+		client.EnvOverrideHost+"=invalid",
+		"LDDDNS_GOPS=true",
+		"GOPS_CONFIG_DIR="+gopsDir,
+	)
+	cmd.Stdout = stderr
+
+	err = cmd.Run()
+	if err == nil {
+		t.Error("Expected ldddns to fail on the invalid Docker host")
+	}
+
+	for _, expected := range []string{"could not start gops agent", "cannot create docker client"} {
+		if !strings.Contains(stderr.String(), expected) {
+			t.Errorf("Expected the output to contain %q, got %q", expected, stderr)
+		}
+	}
+}
+
 func TestMainStartFails(t *testing.T) {
 	t.Parallel()
 
