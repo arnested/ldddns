@@ -1,0 +1,6 @@
+---
+paths:
+  .github/workflows/release.yml:
+    ignore:
+      # GitHub knows this key, but actionlint v1.7.12 does not.
+      - 'unexpected key "queue" for "concurrency" section'
