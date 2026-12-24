@@ -25,14 +25,28 @@ ldddns_install() {
         rm --recursive --force -- "${tmpdir}"
     }
     trap cleanup EXIT
-    setfacl -m u:_apt:rx "${tmpdir}"
+    # The _apt user must be able to read the package.
+    chmod 755 "${tmpdir}"
 
     echo -n "Finding latest package name..."
 
     uname="$(uname -s)"
     arch="$(dpkg --print-architecture)"
 
-    package=$(curl --proto =https --fail --location --silent --show-error "https://github.com/arnested/ldddns/releases/latest/download/checksums.txt" | grep --ignore-case "${uname}" | grep "${arch}" | grep \.deb | awk '{print $2}')
+    # The package names use the architecture names of Go.
+    if [[ "${arch}" == "i386" ]]; then
+        arch="386"
+    fi
+
+    checksums="$(curl --proto =https --fail --location --silent --show-error "https://github.com/arnested/ldddns/releases/latest/download/checksums.txt")"
+    package="$(awk -v suffix="_${uname,,}_${arch}.deb" 'substr($2, length($2) - length(suffix) + 1) == suffix { print $2; exit }' <<< "${checksums}")"
+
+    if [[ -z "${package}" ]]; then
+        echo
+        echo >&2 "Found no package for ${uname} on ${arch}."
+        exit 3
+    fi
+
     echo " ${package}"
 
     echo "Downloading ${package}..."
@@ -41,11 +55,12 @@ ldddns_install() {
     echo "Installing ${package}..."
 
     if [[ -x "${aptdcon}"  ]]; then
-        yes | aptdcon --hide-terminal --install "${tmpdir}/${package}" > /dev/null
+        # yes always fails when aptdcon closes the pipe.
+        { yes || true; } | aptdcon --hide-terminal --install "${tmpdir}/${package}" > /dev/null
     elif [[ -x "${pkexec}"  ]]; then
-        pkexec apt-get install  "${tmpdir}/${package}"
+        pkexec apt-get install --yes "${tmpdir}/${package}"
     else
-        sudo apt-get install  "${tmpdir}/${package}"
+        sudo apt-get install --yes "${tmpdir}/${package}"
     fi
 }
 

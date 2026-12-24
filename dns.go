@@ -12,7 +12,11 @@ const (
 	tld   = "local"
 )
 
-func addAddress(entryGroup *avahi.EntryGroup, hostname string, ipNumbers []string) {
+// addAddress adds a hostname for each IP number. It returns whether Avahi
+// accepted the hostname.
+func addAddress(entryGroup *avahi.EntryGroup, hostname string, ipNumbers []string) bool {
+	accepted := false
+
 	for _, ipNumber := range ipNumbers {
 		if ipNumber == "" {
 			continue
@@ -25,8 +29,12 @@ func addAddress(entryGroup *avahi.EntryGroup, hostname string, ipNumbers []strin
 			continue
 		}
 
+		accepted = true
+
 		log.Logf(log.PriDebug, "added address for %q pointing to %q", hostname, ipNumber)
 	}
+
+	return accepted
 }
 
 func addServices(entryGroup *avahi.EntryGroup, hostname string, ips []string, services map[string]uint16, name string) {

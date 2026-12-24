@@ -20,6 +20,12 @@ func (c Container) Name() string {
 	return c.InspectResponse.Name[1:]
 }
 
+// Running returns whether the container runs and can answer requests. A paused
+// container and a container that waits for a restart cannot.
+func (c Container) Running() bool {
+	return c.State != nil && c.State.Running && !c.State.Paused && !c.State.Restarting
+}
+
 // IPAddresses returns a slice of the IPv4 addresses of the container.
 func (c Container) IPAddresses() []string {
 	ips := []string{}

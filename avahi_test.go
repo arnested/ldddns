@@ -22,9 +22,11 @@ type fakeAvahi struct {
 	mutex sync.Mutex
 	// failing holds the Avahi methods that answer with an error.
 	failing []string
-	calls   []string
-	groups  int
-	entries map[dbus.ObjectPath]int
+	// rejected holds the hostnames that AddAddress answers with an error.
+	rejected []string
+	calls    []string
+	groups   int
+	entries  map[dbus.ObjectPath]int
 }
 
 func newFakeAvahi(t *testing.T, failing ...string) *fakeAvahi {
@@ -91,6 +93,19 @@ func (f *fakeAvahi) setFailing(failing ...string) {
 	defer f.mutex.Unlock()
 
 	f.failing = failing
+}
+
+// setRejected replaces the list of hostnames that AddAddress rejects.
+func (f *fakeAvahi) setRejected(hostnames ...string) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.rejected = hostnames
+}
+
+// rejects returns whether the call adds a hostname from the rejected list.
+func (f *fakeAvahi) rejects(member string, args []any) bool {
+	return member == "AddAddress" && slices.ContainsFunc(f.rejected, func(name string) bool { return args[3] == name })
 }
 
 // takeCalls returns the calls since the last takeCalls. It leaves out the
@@ -167,7 +182,7 @@ func (f *fakeAvahi) reply(msg *dbus.Message) *dbus.Message {
 	member, hasMember := msg.Headers[dbus.FieldMember].Value().(string)
 	path, hasPath := msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath)
 
-	if !hasMember || !hasPath || slices.Contains(f.failing, member) {
+	if !hasMember || !hasPath || slices.Contains(f.failing, member) || f.rejects(member, msg.Body) {
 		reply.Type = dbus.TypeError
 		reply.Headers[dbus.FieldErrorName] = dbus.MakeVariant("org.freedesktop.Avahi.Failure")
 

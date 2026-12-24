@@ -86,17 +86,25 @@ func main() {
 	}
 	defer avahiServer.Close()
 
-	egs := newEntryGroups(avahiServer)
+	run(ctx, version, config, docker, newEntryGroups(avahiServer))
+}
 
+// run handles containers until the context is cancelled.
+func run(ctx context.Context, version string, config Config, docker *client.Client, egs *entryGroups) {
 	started := time.Now()
 
-	err = sdNotify(daemon.SdNotifyReady, version, config)
+	err := sdNotify(daemon.SdNotifyReady, version, config)
 	if err != nil {
 		panic(fmt.Errorf("notifying systemd we're ready: %w", err))
 	}
 
 	// Do the magic work.
-	handleExistingContainers(ctx, config, docker, egs)
+	err = handleExistingContainers(ctx, config, docker, egs)
+	// A cancelled context is a normal shutdown.
+	if err != nil && ctx.Err() == nil {
+		panic(fmt.Errorf("handling existing containers: %w", err))
+	}
+
 	listen(ctx, config, docker, egs, started)
 
 	err = sdNotify(daemon.SdNotifyStopping, version, config)
@@ -156,7 +164,8 @@ func getVersion() string {
 }
 
 // gops starts the gops agent if the config option is set. It returns a
-// function that closes the agent.
+// function that closes the agent. If the agent cannot start, ldddns runs
+// without it, because the agent is only for debugging.
 func gops(start bool) func() {
 	if !start {
 		return func() {}
@@ -166,7 +175,12 @@ func gops(start bool) func() {
 	// SIGTERM and does not wait for main to shut down.
 	err := agent.Listen(agent.Options{})
 	if err != nil {
-		panic(fmt.Errorf("could not start gops agent: %w", err))
+		log.Logf(log.PriErr, "could not start gops agent: %v", err)
+
+		// The agent can fail after it opened its port.
+		agent.Close()
+
+		return func() {}
 	}
 
 	return agent.Close

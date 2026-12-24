@@ -282,3 +282,31 @@ func TestHostnamesFromLabel(t *testing.T) {
 		t.Errorf("Didn't expected any hostnames from `NON_EXISTING_ENV_VAR`, got %q.", noHostnames)
 	}
 }
+
+func TestRunning(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		state    *container.State
+		expected bool
+	}{
+		{name: "no state", state: nil, expected: false},
+		{name: "running", state: &container.State{Running: true}, expected: true},
+		{name: "exited", state: &container.State{Running: false}, expected: false},
+		{name: "paused", state: &container.State{Running: true, Paused: true}, expected: false},
+		{name: "restarting", state: &container.State{Running: true, Restarting: true}, expected: false},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			data := internalContainer.Container{State: testCase.state}
+
+			if got := data.Running(); got != testCase.expected {
+				t.Errorf("Expected %v, got %v", testCase.expected, got)
+			}
+		})
+	}
+}

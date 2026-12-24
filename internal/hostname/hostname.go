@@ -52,12 +52,15 @@ func RewriteHostname(hostname string) string {
 	//nolint:errcheck
 	unicodeHostname, _ := profile.ToUnicode(hostname)
 
+	// A final dot is valid in a full domain name, but it hides the suffix.
+	unicodeHostname = strings.TrimRight(unicodeHostname, ".")
+
 	suffix, _ := publicsuffix.PublicSuffix(unicodeHostname)
 
 	suffixRegExp := regexp.MustCompile(`\.` + regexp.QuoteMeta(suffix) + `$`)
 	basename := suffixRegExp.ReplaceAllString(unicodeHostname, "")
 
-	suffixRegExp = regexp.MustCompile(`[^\pL\d-]`)
+	suffixRegExp = regexp.MustCompile(`[^\pL\pM\d-]`)
 	basename = suffixRegExp.ReplaceAllString(basename, "-")
 
 	suffixRegExp = regexp.MustCompile(`--+`)

@@ -5,7 +5,10 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/gops/agent"
 	"github.com/moby/moby/client"
 )
 
@@ -144,6 +148,48 @@ func TestMainStart(t *testing.T) {
 	if len(files) != 0 {
 		t.Errorf("Expected ldddns to close the gops agent, found %v", files)
 	}
+}
+
+// TestRunListFails tests that ldddns stops when Docker cannot list the
+// containers, so that systemd can restart it.
+func TestRunListFails(t *testing.T) {
+	t.Setenv("NOTIFY_SOCKET", "")
+
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+
+	defer func() {
+		if got := fmt.Sprint(recover()); !strings.Contains(got, "getting container list") {
+			t.Errorf("Expected run to panic with the list error, got %q", got)
+		}
+	}()
+
+	run(t.Context(), "1.2.3", Config{}, newDockerClient(t, server.URL), newEntryGroups(nil))
+}
+
+// TestGopsFails tests that ldddns continues when the gops agent cannot start.
+func TestGopsFails(t *testing.T) {
+	// The agent cannot make its directory at the path of a file.
+	gopsDir := filepath.Join(t.TempDir(), "file")
+
+	err := os.WriteFile(gopsDir, nil, 0o600)
+	if err != nil {
+		t.Fatalf("writing the file: %v", err)
+	}
+
+	t.Setenv("GOPS_CONFIG_DIR", gopsDir)
+
+	gops(true)()
+
+	// A second start fails if the first one left the port of the agent open.
+	t.Setenv("GOPS_CONFIG_DIR", t.TempDir())
+
+	err = agent.Listen(agent.Options{})
+	if err != nil {
+		t.Errorf("Expected gops to close the agent, got %v", err)
+	}
+
+	agent.Close()
 }
 
 func TestMainStartFails(t *testing.T) {

@@ -28,7 +28,9 @@ func TestAddAddress(t *testing.T) {
 	fake := newFakeAvahi(t)
 	entryGroup := newTestEntryGroup(t, fake)
 
-	addAddress(entryGroup, "test.local", []string{"172.17.0.2", "", "172.18.0.2"})
+	if !addAddress(entryGroup, "test.local", []string{"172.17.0.2", "", "172.18.0.2"}) {
+		t.Error("Expected addAddress to report that Avahi accepted the hostname")
+	}
 
 	assertCalls(t, fake, "AddAddress test.local 172.17.0.2", "AddAddress test.local 172.18.0.2")
 }
@@ -51,7 +53,10 @@ func TestAddFails(t *testing.T) {
 	fake := newFakeAvahi(t, "AddAddress", "AddService")
 	entryGroup := newTestEntryGroup(t, fake)
 
-	addAddress(entryGroup, "test.local", []string{"172.17.0.2"})
+	if addAddress(entryGroup, "test.local", []string{"172.17.0.2"}) {
+		t.Error("Expected addAddress to report that Avahi rejected the hostname")
+	}
+
 	addServices(entryGroup, "test.local", []string{"172.17.0.2"}, map[string]uint16{"_http._tcp": 80}, "test")
 
 	assertCalls(t, fake)

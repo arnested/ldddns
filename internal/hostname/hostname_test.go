@@ -131,6 +131,9 @@ func TestRewriteHostname(t *testing.T) {
 		{"-foo_bar-", "foo-bar.local"},
 		{"blåbærgrød", "xn--blbrgrd-fxak7p.local"},
 		{"xn--blbrgrd-fxak7p.local", "xn--blbrgrd-fxak7p.local"},
+		{"web.local.", "web.local"},
+		{"my.example.com.", "my-example.local"},
+		{"हिन्दी.local", "xn--j2bd4cyah0f.local"},
 	}
 
 	for _, tt := range testdata {
