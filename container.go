@@ -88,12 +88,17 @@ func addEntries(
 		return fmt.Errorf("getting hostnames: %w", err)
 	}
 
+	// The services use the first hostname that Avahi accepts.
+	serviceHostname := ""
+
 	for _, hostname := range hostnames {
-		addAddress(entryGroup, hostname, ipNumbers)
+		if addAddress(entryGroup, hostname, ipNumbers) && serviceHostname == "" {
+			serviceHostname = hostname
+		}
 	}
 
-	if services := containerInfo.Services(); len(hostnames) > 0 {
-		addServices(entryGroup, hostnames[0], ipNumbers, services, containerInfo.Name())
+	if serviceHostname != "" {
+		addServices(entryGroup, serviceHostname, ipNumbers, containerInfo.Services(), containerInfo.Name())
 	}
 
 	return nil

@@ -379,6 +379,30 @@ func TestHandleContainerDisconnectAfterRemove(t *testing.T) {
 	}
 }
 
+// TestHandleContainerRejectedHostname tests that the services use the first
+// hostname that Avahi accepts.
+func TestHandleContainerRejectedHostname(t *testing.T) {
+	t.Parallel()
+
+	avahiDaemon := newFakeAvahi(t)
+	avahiDaemon.setRejected("web.local")
+
+	docker := (&fakeDocker{inspect: inspectWithIP}).client(t)
+	egs := avahiDaemon.entryGroups(t)
+
+	err := handleContainer(t.Context(), docker, testContainerID, egs, events.ActionStart, testConfig())
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	assertCalls(t, avahiDaemon,
+		"EntryGroupNew",
+		"AddAddress test.local 172.17.0.2",
+		"AddService test _http._tcp local test.local 80",
+		"Commit",
+	)
+}
+
 func TestEventContainerID(t *testing.T) {
 	t.Parallel()
 
