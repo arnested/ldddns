@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	cerrdefs "github.com/containerd/errdefs"
 	"github.com/holoplot/go-avahi"
 	"github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/client"
@@ -35,6 +36,11 @@ func handleContainer(
 
 	result, err := docker.ContainerInspect(ctx, containerID, client.ContainerInspectOptions{})
 	if err != nil {
+		// Docker can remove a container before ldddns handles its disconnect.
+		if status == "disconnect" && cerrdefs.IsNotFound(err) {
+			return nil
+		}
+
 		return fmt.Errorf("inspecting container: %w", err)
 	}
 
@@ -44,7 +50,12 @@ func handleContainer(
 		return nil
 	}
 
-	ipNumbers := containerInfo.IPAddresses()
+	var ipNumbers []string
+
+	// Rename and network events also come from containers that do not run.
+	if containerInfo.Running() {
+		ipNumbers = containerInfo.IPAddresses()
+	}
 
 	entryGroup, commit, err := egs.get(containerID, len(ipNumbers) > 0)
 	defer commit()
@@ -62,6 +73,16 @@ func handleContainer(
 		return nil
 	}
 
+	return addEntries(entryGroup, containerInfo, ipNumbers, config)
+}
+
+// addEntries adds the hostnames and services of a container to an entry group.
+func addEntries(
+	entryGroup *avahi.EntryGroup,
+	containerInfo internalContainer.Container,
+	ipNumbers []string,
+	config Config,
+) error {
 	hostnames, err := hostname.Hostnames(containerInfo, config.HostnameLookup)
 	if err != nil {
 		return fmt.Errorf("getting hostnames: %w", err)
@@ -152,12 +173,26 @@ func handleExistingContainers(ctx context.Context, config Config, docker *client
 	}
 }
 
+// eventContainerID returns the ID of the container that an event is about. It
+// returns an empty string for an event that is not about a container.
+func eventContainerID(msg events.Message) string {
+	if msg.Type == events.NetworkEventType {
+		return msg.Actor.Attributes["container"]
+	}
+
+	return msg.Actor.ID
+}
+
 func listen(ctx context.Context, config Config, docker *client.Client, egs *entryGroups, started time.Time) {
 	filter := make(client.Filters)
 	filter.Add("type", "container")
+	filter.Add("type", "network")
+	filter.Add("event", "connect")
 	filter.Add("event", "destroy")
 	filter.Add("event", "die")
+	filter.Add("event", "disconnect")
 	filter.Add("event", "pause")
+	filter.Add("event", "rename")
 	filter.Add("event", "start")
 	filter.Add("event", "unpause")
 
@@ -178,7 +213,12 @@ func listen(ctx context.Context, config Config, docker *client.Client, egs *entr
 
 			panic(fmt.Errorf("go error reading docker events: %w", err))
 		case msg := <-result.Messages:
-			err := handleContainer(ctx, docker, msg.Actor.ID, egs, msg.Action, config)
+			containerID := eventContainerID(msg)
+			if containerID == "" {
+				continue
+			}
+
+			err := handleContainer(ctx, docker, containerID, egs, msg.Action, config)
 			if err != nil {
 				log.Logf(log.PriErr, "handling container: %v", err)
 			}

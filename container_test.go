@@ -19,10 +19,14 @@ const (
 	testTimeout     = 5 * time.Second
 
 	inspectWithoutIPs = `{"Id":"abc123","Name":"/test","Config":{"Labels":{}},"NetworkSettings":{"Networks":{}}}`
-	inspectOneoff     = `{"Id":"abc123","Name":"/test",` +
+	inspectOneoff     = `{"Id":"abc123","Name":"/test","State":{"Running":true},` +
 		`"Config":{"Labels":{"com.docker.compose.oneoff":"True"}},` +
 		`"NetworkSettings":{"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
-	inspectWithIP = `{"Id":"abc123","Name":"/test","Config":{"Env":["VIRTUAL_HOST=web.local"],"Labels":{}},` +
+	inspectWithIP = `{"Id":"abc123","Name":"/test","State":{"Running":true},` + inspectDetails
+	inspectPaused = `{"Id":"abc123","Name":"/test","State":{"Running":true,"Paused":true},` + inspectDetails
+	inspectExited = `{"Id":"abc123","Name":"/test","State":{"Running":false},` + inspectDetails
+
+	inspectDetails = `"Config":{"Env":["VIRTUAL_HOST=web.local"],"Labels":{}},` +
 		`"NetworkSettings":{"Ports":{"80/tcp":[]},"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
 )
 
@@ -338,6 +342,82 @@ func TestHandleExistingContainersStopsOnCancel(t *testing.T) {
 	}
 }
 
+// TestHandleContainerNotRunning tests that rename and network events add no
+// entries for a container that cannot answer requests.
+func TestHandleContainerNotRunning(t *testing.T) {
+	t.Parallel()
+
+	for name, inspect := range map[string]string{"paused": inspectPaused, "exited": inspectExited} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			egs := newEntryGroups(nil)
+			docker := (&fakeDocker{inspect: inspect}).client(t)
+
+			err := handleContainer(t.Context(), docker, testContainerID, egs, events.ActionConnect, testConfig())
+			if err != nil {
+				t.Errorf("Expected no error, got %v", err)
+			}
+
+			if len(egs.groups) != 0 {
+				t.Error("Expected no entry group")
+			}
+		})
+	}
+}
+
+// TestHandleContainerDisconnectAfterRemove tests that a disconnect event of a
+// container that Docker already removed is not an error.
+func TestHandleContainerDisconnectAfterRemove(t *testing.T) {
+	t.Parallel()
+
+	docker := (&fakeDocker{}).client(t)
+
+	err := handleContainer(t.Context(), docker, testContainerID, newEntryGroups(nil), events.ActionDisconnect, Config{})
+	if err != nil {
+		t.Errorf("Expected no error, got %v", err)
+	}
+}
+
+func TestEventContainerID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		msg      events.Message
+		expected string
+	}{
+		{
+			name:     "container",
+			msg:      events.Message{Type: events.ContainerEventType, Actor: events.Actor{ID: testContainerID}},
+			expected: testContainerID,
+		},
+		{
+			name: "network connect",
+			msg: events.Message{Type: events.NetworkEventType, Actor: events.Actor{
+				ID:         "network",
+				Attributes: map[string]string{"container": testContainerID},
+			}},
+			expected: testContainerID,
+		},
+		{
+			name:     "network destroy",
+			msg:      events.Message{Type: events.NetworkEventType, Actor: events.Actor{ID: "network"}},
+			expected: "",
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := eventContainerID(testCase.msg); got != testCase.expected {
+				t.Errorf("Expected %q, got %q", testCase.expected, got)
+			}
+		})
+	}
+}
+
 func TestListen(t *testing.T) {
 	t.Parallel()
 
@@ -348,7 +428,7 @@ func TestListen(t *testing.T) {
 	done := make(chan struct{})
 	fake := &fakeDocker{
 		inspect: inspectWithoutIPs,
-		events:  make(chan string, 1),
+		events:  make(chan string, 2),
 		// The response waits until listen returns, so the cancel always
 		// interrupts the inspect request.
 		onInspect: func() {
@@ -365,12 +445,15 @@ func TestListen(t *testing.T) {
 		listen(ctx, Config{}, docker, newEntryGroups(nil), time.Now())
 	}()
 
-	fake.events <- `{"Type":"container","Action":"start","Actor":{"ID":"abc123"}}`
+	// A network that goes away is not about a container.
+	fake.events <- `{"Type":"network","Action":"destroy","Actor":{"ID":"network"}}`
+
+	fake.events <- `{"Type":"network","Action":"connect","Actor":{"ID":"network","Attributes":{"container":"abc123"}}}`
 
 	select {
 	case <-inspected:
 	case <-time.After(testTimeout):
-		t.Fatal("Expected listen to handle the start event")
+		t.Fatal("Expected listen to handle the connect event")
 	}
 
 	cancel()
