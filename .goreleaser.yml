@@ -32,6 +32,10 @@ release:
   # If set to true, will mark the release as not ready for production.
   # Default is false.
   prerelease: auto
+  # A release that fails during the upload leaves a draft. A new run continues
+  # with that draft. It cannot change a published release, which is immutable.
+  use_existing_draft: true
+  replace_existing_artifacts: true
 
 nfpms:
   -

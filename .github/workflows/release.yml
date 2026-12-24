@@ -65,8 +65,23 @@ jobs:
       - name: Build changelog
         if: steps.newer.outputs.found != 'true'
         run: go tool chglog init
-      - name: Run GoReleaser
+      - name: Look for a published release
         if: steps.newer.outputs.found != 'true'
+        id: published
+        # Published releases are immutable, so a new run cannot upload files to
+        # them. It uses the published files to finish the steps that are left.
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft || true)
+          if [ "$draft" = "false" ]; then
+            echo "::notice::$TAG is already published, so this run uses its files."
+            gh release download "$TAG" --dir dist --pattern '*.deb' --pattern checksums.txt
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+      - name: Run GoReleaser
+        if: steps.newer.outputs.found != 'true' && steps.published.outputs.found != 'true'
         uses: goreleaser/goreleaser-action@v7
         with:
           args: release
@@ -129,11 +144,16 @@ jobs:
         id: deployment
         uses: actions/upload-pages-artifact@v5
         with:
+          # A new attempt still sees the artifact of the one before, and
+          # deploy-pages accepts only one artifact with the same name.
+          name: github-pages-${{ github.run_attempt }}
           path: site/
           include-hidden-files: true
       - name: Deploy to GitHub Pages
         if: steps.newer.outputs.found != 'true'
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - name: Post status to Google Chat
         if: ${{ always() && steps.newer.outputs.found != 'true' }}
         uses: containrrr/shoutrrr-action@v1.0.116
