@@ -34,6 +34,24 @@ func Hostnames(containerInfo container.Container, hostnameLookup []string) ([]st
 	return removeDuplicates(hostnames), nil
 }
 
+// UnknownLookups returns the lookups that Hostnames ignores, because they are
+// not "containerName", "env:<name>" or "label:<name>".
+func UnknownLookups(hostnameLookup []string) []string {
+	var unknown []string
+
+	for _, lookup := range hostnameLookup {
+		kind, name, _ := strings.Cut(lookup, ":")
+
+		if lookup == "containerName" || ((kind == "env" || kind == "label") && name != "") {
+			continue
+		}
+
+		unknown = append(unknown, lookup)
+	}
+
+	return unknown
+}
+
 // RewriteHostname will make `hostname` suitable for dns-sd.
 func RewriteHostname(hostname string) string {
 	profile := idna.New(

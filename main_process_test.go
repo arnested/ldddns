@@ -226,6 +226,27 @@ func TestMainStartFails(t *testing.T) {
 	}
 }
 
+// TestMainUnknownLookup tests that ldddns warns about a misspelled lookup. The
+// invalid Docker host stops ldddns after the warning.
+func TestMainUnknownLookup(t *testing.T) {
+	t.Parallel()
+
+	cmd, stderr := mainCommand(t, "start",
+		client.EnvOverrideHost+"=invalid",
+		"LDDDNS_HOSTNAME_LOOKUP=env:VIRTUAL_HOST,containername",
+	)
+
+	err := cmd.Run()
+	if err == nil {
+		t.Error("Expected ldddns to fail")
+	}
+
+	expected := `<4>Ignoring unknown value "containername" in LDDDNS_HOSTNAME_LOOKUP`
+	if got := stderr.String(); !strings.Contains(got, expected) || strings.Count(got, "unknown value") != 1 {
+		t.Errorf("Expected only the warning %q, got %q", expected, got)
+	}
+}
+
 func TestSdNotifyFails(t *testing.T) {
 	t.Setenv("NOTIFY_SOCKET", filepath.Join(t.TempDir(), "missing"))
 

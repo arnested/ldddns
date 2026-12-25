@@ -54,6 +54,9 @@ environment variable, the `org.example.my.hostname` label, the
 
 The first hostname found will be broadcast as a DNS-SD service.
 
+If `LDDDNS_HOSTNAME_LOOKUP` contains a value that `ldddns` does not
+know, `ldddns` logs a warning when it starts and ignores the value.
+
 Containers started with `docker-compose run` are ignored by
 default. You can included them by setting the environment variable
 `LDDDNS_IGNORE_DOCKER_COMPOSE_ONEOFF` to `false`.
