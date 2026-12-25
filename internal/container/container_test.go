@@ -378,3 +378,21 @@ func TestServicesFromLabel(t *testing.T) {
 		})
 	}
 }
+
+func TestIgnored(t *testing.T) {
+	t.Parallel()
+
+	for value, expected := range map[string]bool{"true": true, "1": true, "false": false, "yes": false, "": false} {
+		t.Run(value, func(t *testing.T) {
+			t.Parallel()
+
+			if got := createTestContainerWithLabel(t, "dk.arnested.ldddns.ignore", value).Ignored(); got != expected {
+				t.Errorf("Expected %v, got %v", expected, got)
+			}
+		})
+	}
+
+	if createTestContainerWithPorts(t, `{}`).Ignored() {
+		t.Error("Expected ldddns to handle a container without the label")
+	}
+}

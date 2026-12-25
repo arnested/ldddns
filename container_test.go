@@ -23,6 +23,9 @@ const (
 	inspectOneoff     = `{"Id":"abc123","Name":"/test","State":{"Running":true},` +
 		`"Config":{"Labels":{"com.docker.compose.oneoff":"True"}},` +
 		`"NetworkSettings":{"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
+	inspectIgnored = `{"Id":"abc123","Name":"/test","State":{"Running":true},` +
+		`"Config":{"Labels":{"dk.arnested.ldddns.ignore":"true"}},` +
+		`"NetworkSettings":{"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
 	inspectWithIP = `{"Id":"abc123","Name":"/test","State":{"Running":true},` + inspectDetails
 	inspectPaused = `{"Id":"abc123","Name":"/test","State":{"Running":true,"Paused":true},` + inspectDetails
 	inspectExited = `{"Id":"abc123","Name":"/test","State":{"Running":false},` + inspectDetails
@@ -183,6 +186,7 @@ func TestHandleContainerStart(t *testing.T) {
 	}{
 		{name: "without IP addresses", inspect: inspectWithoutIPs, expectErr: false},
 		{name: "oneoff", inspect: inspectOneoff, expectErr: false},
+		{name: "ignore label", inspect: inspectIgnored, expectErr: false},
 		{name: "inspect fails", inspect: "", expectErr: true},
 	}
 

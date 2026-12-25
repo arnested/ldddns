@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	// ignoreLabel tells ldddns to skip a container.
+	ignoreLabel = "dk.arnested.ldddns.ignore"
 	// servicesLabel replaces the services that ldddns detects.
 	servicesLabel = "dk.arnested.ldddns.services"
 	// maxServiceName is the longest service name that RFC 6335 allows.
@@ -43,6 +45,27 @@ func (c Container) Name() string {
 // container and a container that waits for a restart cannot.
 func (c Container) Running() bool {
 	return c.State != nil && c.State.Running && !c.State.Paused && !c.State.Restarting
+}
+
+// Ignored returns whether a label tells ldddns to skip the container.
+func (c Container) Ignored() bool {
+	value, ok := c.Config.Labels[ignoreLabel]
+	if !ok {
+		return false
+	}
+
+	ignored, err := strconv.ParseBool(value)
+	if err != nil {
+		log.Logf(log.PriWarning, "Invalid value %q in label %s of container %s", value, ignoreLabel, c.ID)
+
+		return false
+	}
+
+	if ignored {
+		log.Logf(log.PriNotice, "Ignoring container with label %s: %s", ignoreLabel, c.ID)
+	}
+
+	return ignored
 }
 
 // IPAddresses returns a slice of the IPv4 addresses of the container.

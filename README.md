@@ -80,8 +80,11 @@ container:
   `<service>:<port>` or `<service>:<port>/<protocol>`. The protocol is
   `tcp` (the default) or `udp`. Separate several services with spaces
   or commas.
+* `dk.arnested.ldddns.ignore` tells `ldddns` to skip the container when
+  the value is `true`. The container gets no hostname and no services.
 
-For example, this Compose file announces a web service on port 3000:
+For example, this Compose file announces a web service on port 3000 and
+skips the database:
 
 ```yaml
 services:
@@ -89,6 +92,10 @@ services:
     image: my-web-app
     labels:
       dk.arnested.ldddns.services: "http:3000"
+  database:
+    image: mariadb
+    labels:
+      dk.arnested.ldddns.ignore: "true"
 ```
 
 The services in the label replace the services that `ldddns` finds from
