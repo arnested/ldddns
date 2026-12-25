@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"testing"
 
@@ -308,5 +309,90 @@ func TestRunning(t *testing.T) {
 				t.Errorf("Expected %v, got %v", testCase.expected, got)
 			}
 		})
+	}
+}
+
+func createTestContainerWithLabel(t *testing.T, label string, value string) internalContainer.Container {
+	t.Helper()
+
+	data := createTestContainerWithPorts(t, `{"80/tcp": []}`)
+	data.Config.Labels[label] = value
+
+	return data
+}
+
+// TestServicesFromLabel tests that the label replaces the detected http
+// service on port 80, and that bad entries do not affect the good ones.
+func TestServicesFromLabel(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		value    string
+		expected map[string]uint16
+	}{
+		{name: "one service", value: "http:3000", expected: map[string]uint16{"_http._tcp": 3000}},
+		{
+			name:  "several services",
+			value: "http:3000, mqtt:1883/tcp coap:5683/udp",
+			expected: map[string]uint16{
+				"_http._tcp": 3000,
+				"_mqtt._tcp": 1883,
+				"_coap._udp": 5683,
+			},
+		},
+		{name: "highest port", value: "http:65535", expected: map[string]uint16{"_http._tcp": 65535}},
+		{name: "longest name", value: "abcde-fghij-klm:1", expected: map[string]uint16{"_abcde-fghij-klm._tcp": 1}},
+		{name: "empty", value: "", expected: map[string]uint16{}},
+		{name: "duplicate", value: "http:3000,http:4000", expected: map[string]uint16{"_http._tcp": 3000}},
+		{name: "upper case", value: "HTTP:3000", expected: map[string]uint16{"_http._tcp": 3000}},
+		{
+			name:     "duplicate in different case",
+			value:    "http:3000,HTTP:4000",
+			expected: map[string]uint16{"_http._tcp": 3000},
+		},
+		{name: "no port", value: "http", expected: map[string]uint16{}},
+		{name: "empty port", value: "http:", expected: map[string]uint16{}},
+		{name: "port zero", value: "http:0", expected: map[string]uint16{}},
+		{name: "port too large", value: "http:65536", expected: map[string]uint16{}},
+		{name: "port is not a number", value: "http:web", expected: map[string]uint16{}},
+		{name: "unknown protocol", value: "http:3000/sctp", expected: map[string]uint16{}},
+		{name: "empty protocol", value: "http:3000/", expected: map[string]uint16{}},
+		{name: "empty name", value: ":3000", expected: map[string]uint16{}},
+		{name: "name too long", value: "abcde-fghij-klmn:1", expected: map[string]uint16{}},
+		{name: "name with underscore", value: "_http:3000", expected: map[string]uint16{}},
+		{name: "name with double hyphen", value: "my--app:3000", expected: map[string]uint16{}},
+		{name: "name without letters", value: "123:3000", expected: map[string]uint16{}},
+		{name: "invalid and valid", value: "http,ssh:2222", expected: map[string]uint16{"_ssh._tcp": 2222}},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			services := createTestContainerWithLabel(t, "dk.arnested.ldddns.services", testCase.value).Services()
+
+			if !maps.Equal(services, testCase.expected) {
+				t.Errorf("Expected %v, got %v", testCase.expected, services)
+			}
+		})
+	}
+}
+
+func TestIgnored(t *testing.T) {
+	t.Parallel()
+
+	for value, expected := range map[string]bool{"true": true, "1": true, "false": false, "yes": false, "": false} {
+		t.Run(value, func(t *testing.T) {
+			t.Parallel()
+
+			if got := createTestContainerWithLabel(t, "dk.arnested.ldddns.ignore", value).Ignored(); got != expected {
+				t.Errorf("Expected %v, got %v", expected, got)
+			}
+		})
+	}
+
+	if createTestContainerWithPorts(t, `{}`).Ignored() {
+		t.Error("Expected ldddns to handle a container without the label")
 	}
 }

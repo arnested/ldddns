@@ -18,6 +18,7 @@ import (
 	"github.com/holoplot/go-avahi"
 	"github.com/kelseyhightower/envconfig"
 	"github.com/moby/moby/client"
+	"ldddns.arnested.dk/internal/hostname"
 	"ldddns.arnested.dk/internal/log"
 )
 
@@ -59,6 +60,10 @@ func main() {
 	err := envconfig.Process("ldddns", &config)
 	if err != nil {
 		panic(fmt.Errorf("could not read environment config: %w", err))
+	}
+
+	for _, lookup := range hostname.UnknownLookups(config.HostnameLookup) {
+		log.Logf(log.PriWarning, "Ignoring unknown value %q in LDDDNS_HOSTNAME_LOOKUP", lookup)
 	}
 
 	defer gops(config.Gops)()

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -21,6 +22,9 @@ const (
 	inspectWithoutIPs = `{"Id":"abc123","Name":"/test","Config":{"Labels":{}},"NetworkSettings":{"Networks":{}}}`
 	inspectOneoff     = `{"Id":"abc123","Name":"/test","State":{"Running":true},` +
 		`"Config":{"Labels":{"com.docker.compose.oneoff":"True"}},` +
+		`"NetworkSettings":{"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
+	inspectIgnored = `{"Id":"abc123","Name":"/test","State":{"Running":true},` +
+		`"Config":{"Labels":{"dk.arnested.ldddns.ignore":"true"}},` +
 		`"NetworkSettings":{"Networks":{"bridge":{"IPAddress":"172.17.0.2"}}}}`
 	inspectWithIP = `{"Id":"abc123","Name":"/test","State":{"Running":true},` + inspectDetails
 	inspectPaused = `{"Id":"abc123","Name":"/test","State":{"Running":true,"Paused":true},` + inspectDetails
@@ -182,6 +186,7 @@ func TestHandleContainerStart(t *testing.T) {
 	}{
 		{name: "without IP addresses", inspect: inspectWithoutIPs, expectErr: false},
 		{name: "oneoff", inspect: inspectOneoff, expectErr: false},
+		{name: "ignore label", inspect: inspectIgnored, expectErr: false},
 		{name: "inspect fails", inspect: "", expectErr: true},
 	}
 
@@ -413,6 +418,30 @@ func TestHandleContainerRejectedHostname(t *testing.T) {
 		"EntryGroupNew",
 		"AddAddress test.local 172.17.0.2",
 		"AddService test _http._tcp local test.local 80",
+		"Commit",
+	)
+}
+
+// TestHandleContainerServicesLabel tests that ldddns announces the services in
+// the label, and not the exposed port 80.
+func TestHandleContainerServicesLabel(t *testing.T) {
+	t.Parallel()
+
+	avahiDaemon := newFakeAvahi(t)
+	egs := avahiDaemon.entryGroups(t)
+	labels := `"Labels":{"dk.arnested.ldddns.services":"http:3000"}`
+	docker := (&fakeDocker{inspect: strings.Replace(inspectWithIP, `"Labels":{}`, labels, 1)}).client(t)
+
+	err := handleContainer(t.Context(), docker, testContainerID, egs, events.ActionStart, testConfig())
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	assertCalls(t, avahiDaemon,
+		"EntryGroupNew",
+		"AddAddress web.local 172.17.0.2",
+		"AddAddress test.local 172.17.0.2",
+		"AddService test _http._tcp local web.local 3000",
 		"Commit",
 	)
 }

@@ -47,7 +47,7 @@ func handleContainer(
 
 	containerInfo := internalContainer.Container{InspectResponse: result.Container}
 
-	if ignoreOneoff(containerInfo, config) {
+	if ignoreOneoff(containerInfo, config) || containerInfo.Ignored() {
 		return nil
 	}
 

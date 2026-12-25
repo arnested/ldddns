@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -112,6 +113,21 @@ func TestHostnamesUnknownLookup(t *testing.T) {
 				t.Errorf("Expected only the container name, got %q", hostnames)
 			}
 		})
+	}
+}
+
+func TestUnknownLookups(t *testing.T) {
+	t.Parallel()
+
+	unknown := []string{"containername", " containerName", "", "env", "env:", "label:", "unknown:foo"}
+	known := []string{"env:VIRTUAL_HOST", "label:org.example.my.hostname", "containerName"}
+
+	if got := hostname.UnknownLookups(slices.Concat(known, unknown)); !slices.Equal(got, unknown) {
+		t.Errorf("Expected %q, got %q", unknown, got)
+	}
+
+	if got := hostname.UnknownLookups(known); len(got) != 0 {
+		t.Errorf("Expected no unknown lookups, got %q", got)
 	}
 }
 

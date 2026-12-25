@@ -12,7 +12,8 @@ have to change your DNS server or configure stuff in `/etc/resolv` or
 similar.
 
 If the containers also have exposed ports (and the ports can be looked
-up in `/etc/services`) the service will also broadcast the
+up in `/etc/services`, or you [set the services with a
+label](#labels-on-a-container)) the service will also broadcast the
 service/domain for service discovery. I.e., `_https._tcp.` for
 <https://my-example.local> (a.k.a. DNS-SD). Only _one_ domain name can
 be broadcast per service per container.
@@ -54,6 +55,9 @@ environment variable, the `org.example.my.hostname` label, the
 
 The first hostname found will be broadcast as a DNS-SD service.
 
+If `LDDDNS_HOSTNAME_LOOKUP` contains a value that `ldddns` does not
+know, `ldddns` logs a warning when it starts and ignores the value.
+
 Containers started with `docker-compose run` are ignored by
 default. You can included them by setting the environment variable
 `LDDDNS_IGNORE_DOCKER_COMPOSE_ONEOFF` to `false`.
@@ -65,6 +69,40 @@ The default configuration is the equivalent of setting:
 Environment=LDDDNS_HOSTNAME_LOOKUP=env:VIRTUAL_HOST,containerName
 Environment=LDDDNS_IGNORE_DOCKER_COMPOSE_ONEOFF=true
 ```
+
+### Labels on a container
+
+You can change how `ldddns` handles one container with labels on that
+container:
+
+* `dk.arnested.ldddns.services` sets the services that `ldddns`
+  announces for service discovery. Each service has the form
+  `<service>:<port>` or `<service>:<port>/<protocol>`. The protocol is
+  `tcp` (the default) or `udp`. Separate several services with spaces
+  or commas.
+* `dk.arnested.ldddns.ignore` tells `ldddns` to skip the container when
+  the value is `true`. The container gets no hostname and no services.
+
+For example, this Compose file announces a web service on port 3000 and
+skips the database:
+
+```yaml
+services:
+  web:
+    image: my-web-app
+    labels:
+      dk.arnested.ldddns.services: "http:3000"
+  database:
+    image: mariadb
+    labels:
+      dk.arnested.ldddns.ignore: "true"
+```
+
+The services in the label replace the services that `ldddns` finds from
+the exposed ports. If the label is empty, `ldddns` announces no services
+for the container, but the container keeps its hostnames. If a service
+in the label is not valid, `ldddns` logs a warning and skips that
+service.
 
 ### Debugging with gops
 
