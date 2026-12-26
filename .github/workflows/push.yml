@@ -64,6 +64,23 @@ jobs:
           name: Debian packages
           path: dist/*.deb
 
+  website:
+    name: Build website
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Build website
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697  # v1.0.13
+        with:
+          source: website
+      - name: Look for the package link and the go-import tag
+        # The release looks for them too, but only after it publishes the
+        # version. A fork has no releases, so its page has no version.
+        if: github.repository == 'arnested/ldddns'
+        run: |
+          grep -E '/ldddns_[0-9]+\.[0-9]+\.[0-9]+_linux_amd64\.deb"' _site/index.html
+          grep -F 'name="go-import"' _site/index.html
+
   nilaway:
     name: Nilaway
     runs-on: ubuntu-24.04

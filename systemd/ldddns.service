@@ -1,6 +1,6 @@
 [Unit]
 Description=Local Docker Development DNS
-Documentation=https://ldddns.arnested.dk
+Documentation=https://ldddns.arnested.dk/docs/
 BindsTo=docker.service
 After=docker.service
 BindsTo=avahi-daemon.service

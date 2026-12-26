@@ -100,9 +100,6 @@ jobs:
         run: |
           mkdir -p site
           cp -v dist/*.deb site/
-      - name: Make sure GitHub Pages doesn't use Jekyll
-        if: steps.newer.outputs.found != 'true'
-        run: touch site/.nojekyll
       - name: Scan packages
         if: steps.newer.outputs.found != 'true'
         run: |
@@ -119,25 +116,27 @@ jobs:
         working-directory: site
         env:
           GH_TOKEN: ${{ github.token }}
-      - uses: BaileyJM02/markdown-to-pdf@1be26775add5f94fb55d4a2ce36ff7cad23b8dd0  # v1.2.0
+      - name: Build website
         if: steps.newer.outputs.found != 'true'
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697  # v1.0.13
         with:
-          input_path: index.md
-          output_dir: site/
-          build_html: true
-          build_pdf: false
-          template: page/template.html
-      - name: Fix link / package name in GitHub Pages
+          source: website
+          # Jekyll deletes the files that it does not know in the destination,
+          # so it must not build into the APT source in site/.
+          destination: _site
+      - name: Add website to GitHub Pages
         if: steps.newer.outputs.found != 'true'
+        # Jekyll gets the version from the GitHub API. The Go module needs the
+        # go-import tag.
         run: |
-          DEB=$(grep linux_amd64.deb dist/checksums.txt | awk '{print $2}')
-          sed -i "s/ldddns_.*_linux_amd64.deb/<a href=\"https:\/\/github.com\/arnested\/ldddns\/releases\/latest\/download\/${DEB}\">${DEB}<\/a>/" site/index.html
+          grep -F "/ldddns_${TAG#v}_linux_amd64.deb" _site/index.html
+          grep -F 'name="go-import"' _site/index.html
+          cp -vR _site/. site/
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
       - name: Add install script to GitHub Pages
         if: steps.newer.outputs.found != 'true'
         run: cp -v install.sh site/install.sh
-      - name: Add favicons to GitHub Pages
-        if: steps.newer.outputs.found != 'true'
-        run: cp -vR page/favicons site/
       - name: Add changelog to GitHub Pages
         if: steps.newer.outputs.found != 'true'
         run: go tool chglog format --template deb --output site/changelog
@@ -150,7 +149,6 @@ jobs:
           # deploy-pages accepts only one artifact with the same name.
           name: github-pages-${{ github.run_attempt }}
           path: site/
-          include-hidden-files: true
       - name: Deploy to GitHub Pages
         if: steps.newer.outputs.found != 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

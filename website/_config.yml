@@ -1,0 +1,14 @@
+---
+title: Local Docker Development DNS
+description: >-
+  A systemd service that gives each Docker container on your machine a .local
+  hostname. No DNS server and no changes to /etc/hosts.
+# Without these two, Jekyll asks the GitHub Pages API for them. The token in the
+# push workflow cannot read that API.
+url: https://ldddns.arnested.dk
+baseurl: ""
+# This plugin gives the pages the version of the latest release.
+plugins:
+  - jekyll-github-metadata
+# Do not add the files of the default theme.
+theme: null

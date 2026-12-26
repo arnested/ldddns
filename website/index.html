@@ -1,0 +1,139 @@
+---
+layout: default
+---
+{% assign version = site.github.latest_release.tag_name | remove_first: "v" -%}
+{% capture deb %}ldddns_{{ version }}_linux_amd64.deb{% endcapture -%}
+<section class="hero">
+  <p class="plate" aria-hidden="true"><span>http://</span>my-example.local</p>
+  <h1>Open your containers by name</h1>
+  <p class="lead">
+    <code>ldddns</code> gives each Docker container on your machine a
+    <code>.local</code> hostname. You start a container, and its name works in
+    your browser.
+  </p>
+  <pre class="console"><code>curl -fsSL https://ldddns.arnested.dk/install.sh | bash</code></pre>
+  <p class="note">
+    For Pop!_OS, Ubuntu, Debian, and similar distributions.
+    <a href="#install">See the other ways to install it</a>.
+  </p>
+</section>
+
+<section>
+  <h2>The names come from what you already have</h2>
+  <p>
+    Many projects set <code>VIRTUAL_HOST</code> on their containers for a
+    reverse proxy. <code>ldddns</code> reads the same variable, and it also uses
+    the name of the container.
+  </p>
+  <div class="example">
+    <pre><code>services:
+  foo:
+    image: my-image
+    container_name: foo
+    environment:
+      VIRTUAL_HOST: my.example.com</code></pre>
+    <ul class="names" aria-label="The hostnames of this container">
+      <li><a class="plate" href="/docs/#hostnames">my-example.local</a></li>
+      <li><a class="plate" href="/docs/#hostnames">foo.local</a></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Why use it</h2>
+  <dl class="reasons">
+    <div>
+      <dt>Your DNS stays as it is</dt>
+      <dd>
+        The names use multicast DNS (also known as mDNS, Bonjour, or Avahi).
+        You do not run a DNS server or edit <code>/etc/resolv.conf</code>.
+      </dd>
+    </div>
+    <div>
+      <dt>The names follow your containers</dt>
+      <dd>
+        A name appears when a container starts, and <code>ldddns</code> withdraws
+        it when the container stops.
+      </dd>
+    </div>
+    <div>
+      <dt>Other programs can find your services</dt>
+      <dd>
+        <code>ldddns</code> also announces the services of a container, such as
+        a web server, with <a href="/docs/#service-discovery">DNS-SD</a>.
+      </dd>
+    </div>
+    <div>
+      <dt>Updates arrive with the rest</dt>
+      <dd>
+        The package adds an APT source, so you get new versions together with
+        your other system updates.
+      </dd>
+    </div>
+  </dl>
+</section>
+
+<section>
+  <h2>What to know first</h2>
+  <ul>
+    <li>
+      The names always end in <code>.local</code>, with one level below it.
+      <code>ldddns</code> rewrites other names, for example
+      <code>my.example.com</code> to <code>my-example.local</code>.
+    </li>
+    <li>
+      The names point to the IP addresses of the containers. Use them on the
+      machine that runs Docker.
+    </li>
+    <li>You need Linux with systemd, Docker, and Avahi.</li>
+  </ul>
+</section>
+
+<section id="install">
+  <h2>Install</h2>
+  <h3>With the install script</h3>
+  <p>
+    This command downloads and installs the latest package. You can
+    <a href="/install.sh">read the script</a> first.
+  </p>
+  <pre class="console"><code>curl -fsSL https://ldddns.arnested.dk/install.sh | bash</code></pre>
+
+  <h3>With the package</h3>
+  <p>
+    Download
+    <a href="https://github.com/arnested/ldddns/releases/latest/download/{{ deb }}">{{ deb }}</a>
+    and open it, or run this command. The
+    <a href="https://github.com/arnested/ldddns/releases/latest">latest release</a>
+    also has packages for other architectures.
+  </p>
+  <pre class="console"><code>sudo apt install ./{{ deb }}</code></pre>
+
+  <h3>On other distributions</h3>
+  <p>
+    Download the binary from the
+    <a href="https://github.com/arnested/ldddns/releases/latest">latest release</a>.
+    Then create a systemd unit from
+    <a href="https://github.com/arnested/ldddns/blob/main/systemd/ldddns.service"><code>ldddns.service</code></a>.
+  </p>
+</section>
+
+<section id="configuration">
+  <h2>Configuration</h2>
+  <p>
+    <code>ldddns</code> works without any configuration. To change where the
+    names come from, or to change one container with labels,
+    <a href="/docs/">read the documentation</a>.
+  </p>
+</section>
+
+<section>
+  <h2>Questions and ideas</h2>
+  <p>
+    Report a bug in
+    <a href="https://github.com/arnested/ldddns/issues">GitHub Issues</a>. Ask a
+    question or share an idea in
+    <a href="https://github.com/arnested/ldddns/discussions">GitHub Discussions</a>.
+    See what is new in the
+    <a href="https://github.com/arnested/ldddns/releases">release notes</a>.
+  </p>
+</section>
