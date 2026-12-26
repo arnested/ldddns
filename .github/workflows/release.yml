@@ -7,21 +7,23 @@ on:
     types:
       - completed
 permissions:
-  contents: write
-  id-token: write
-  pages: write
+  contents: read
 jobs:
   release:
     name: Tag and publish
     # workflow_run fires on every completed run, also a failed one.
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      pages: write
     # One release at a time, so the next job sees the tag of the one before.
     concurrency:
       group: release
       queue: max
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Release the commit that the build tested, not the branch tip.
           ref: ${{ github.event.workflow_run.head_sha }}
@@ -39,11 +41,11 @@ jobs:
             echo "::notice::Skipping the release, because a newer version has this commit."
             echo "found=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: arnested/go-version-action@v2
+      - uses: arnested/go-version-action@e6ce5a53395a1a675a61bf66005d3531c025a654  # v2.1.10
         id: go-version
       - name: Bump version and push tag
         if: steps.newer.outputs.found != 'true'
-        uses: anothrNick/github-tag-action@1.75.0
+        uses: anothrNick/github-tag-action@4ed44965e0db8dab2b466a16da04aec3cc312fd8  # 1.75.0
         id: version
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -53,15 +55,15 @@ jobs:
           RELEASE_BRANCHES: main
       - name: Setup Go
         if: steps.newer.outputs.found != 'true'
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version-file: go.mod
       - name: go version
         if: steps.newer.outputs.found != 'true'
         run: go version
-      - name: run go install to warm proxy.go.dev
+      - name: Ask proxy.golang.org for the new version
         if: steps.newer.outputs.found != 'true'
-        run: go install ${{ steps.go-version.outputs.module }}@${{ steps.version.outputs.tag }}
+        run: go list -m ${{ steps.go-version.outputs.module }}@${{ steps.version.outputs.tag }}
       - name: Build changelog
         if: steps.newer.outputs.found != 'true'
         run: go tool chglog init
@@ -82,7 +84,7 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
       - name: Run GoReleaser
         if: steps.newer.outputs.found != 'true' && steps.published.outputs.found != 'true'
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
           args: release
         env:
@@ -117,7 +119,7 @@ jobs:
         working-directory: site
         env:
           GH_TOKEN: ${{ github.token }}
-      - uses: BaileyJM02/markdown-to-pdf@v1.2.0
+      - uses: BaileyJM02/markdown-to-pdf@1be26775add5f94fb55d4a2ce36ff7cad23b8dd0  # v1.2.0
         if: steps.newer.outputs.found != 'true'
         with:
           input_path: index.md
@@ -142,7 +144,7 @@ jobs:
       - name: Upload site files as artifact
         if: steps.newer.outputs.found != 'true'
         id: deployment
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           # A new attempt still sees the artifact of the one before, and
           # deploy-pages accepts only one artifact with the same name.
@@ -151,12 +153,12 @@ jobs:
           include-hidden-files: true
       - name: Deploy to GitHub Pages
         if: steps.newer.outputs.found != 'true'
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
       - name: Post status to Google Chat
         if: ${{ always() && steps.newer.outputs.found != 'true' }}
-        uses: containrrr/shoutrrr-action@v1.0.116
+        uses: containrrr/shoutrrr-action@192ee9de40d4392076edef370a91f458959a459e  # v1.0.116
         with:
           url: "${{ secrets.WATCHTOWER_NOTIFICATION_URL }}"
           message: "Released `${{ github.repository }}`@`${{ github.event.workflow_run.head_sha }}` as ${{ steps.version.outputs.tag }}: *${{ job.status }}*."

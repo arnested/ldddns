@@ -6,6 +6,11 @@ updates:
     schedule:
       interval: monthly
       timezone: Europe/Copenhagen
+    # One pull request for all actions, because each action is pinned to a commit.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
   - package-ecosystem: gomod
     directory: "/"
     schedule:

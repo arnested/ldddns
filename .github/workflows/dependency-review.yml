@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: 'Checkout Repository'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: 'Dependency Review'
-        uses: actions/dependency-review-action@v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1
         with:
           allow-licenses: Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC-BY-3.0, CC-BY-SA-4.0, ISC, LicenseRef-scancode-dco-1.1, LicenseRef-scancode-google-patent-license-golang, MIT, MPL-2.0, OFL-1.1, Unlicense
