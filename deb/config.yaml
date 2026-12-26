@@ -1,0 +1,26 @@
+---
+# The configuration of ldddns. See https://ldddns.arnested.dk
+#
+# The lines below show the defaults. Remove the "#" at the start of a line to
+# change a setting. Then restart ldddns:
+#
+#     sudo systemctl restart ldddns.service
+#
+# An LDDDNS_* environment variable replaces the setting in this file.
+
+# Where to look for hostnames, in order. Each item is one of:
+#
+#     containerName       the name of the container
+#     env:<VAR_NAME>      an environment variable of the container
+#     label:<label.name>  a label on the container
+#
+#hostname_lookup:
+#  - env:VIRTUAL_HOST
+#  - containerName
+
+# Ignore containers that you start with "docker compose run".
+#ignore_docker_compose_oneoff: true
+
+# Run the gops agent for debugging. The agent also needs changes to the systemd
+# unit. See https://ldddns.arnested.dk
+#gops: false

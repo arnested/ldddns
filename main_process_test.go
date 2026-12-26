@@ -65,7 +65,13 @@ func mainCommand(t *testing.T, args string, env ...string) (*exec.Cmd, *bytes.Bu
 	cmd := exec.CommandContext(ctx, os.Args[0], testArgs...)
 	cmd.Stderr = &stderr
 
-	cmd.Env = append(os.Environ(), mainArgsEnv+"="+args, client.EnvOverrideCertPath+"=", "NOTIFY_SOCKET=")
+	cmd.Env = append(os.Environ(),
+		mainArgsEnv+"="+args,
+		client.EnvOverrideCertPath+"=",
+		"NOTIFY_SOCKET=",
+		// Do not read the configuration file of this machine.
+		"CONFIGURATION_DIRECTORY="+t.TempDir(),
+	)
 	cmd.Env = append(cmd.Env, env...)
 
 	return cmd, &stderr
@@ -192,58 +198,129 @@ func TestGopsFails(t *testing.T) {
 	agent.Close()
 }
 
-func TestMainStartFails(t *testing.T) {
-	t.Parallel()
+// mainPanic runs main in the test process until it panics. A child process that
+// ends with a panic records no coverage. It returns the panic and the log.
+//
+// The invalid Docker host stops main before it handles signals. After that
+// point, main can exit the process.
+func mainPanic(t *testing.T, env map[string]string) (string, string) {
+	t.Helper()
 
+	t.Setenv(client.EnvOverrideHost, "invalid")
+	t.Setenv("NOTIFY_SOCKET", "")
+	// Do not read the configuration file of this machine.
+	t.Setenv("CONFIGURATION_DIRECTORY", t.TempDir())
+
+	for name, value := range env {
+		t.Setenv(name, value)
+	}
+
+	stderr, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatalf("creating the log file: %v", err)
+	}
+	defer stderr.Close()
+
+	originalArgs, originalStderr := os.Args, os.Stderr
+
+	defer func() { os.Args, os.Stderr = originalArgs, originalStderr }()
+
+	os.Args, os.Stderr = []string{"ldddns", "start"}, stderr
+
+	var recovered any
+
+	func() {
+		defer func() { recovered = recover() }()
+
+		main()
+	}()
+
+	output, err := os.ReadFile(stderr.Name())
+	if err != nil {
+		t.Fatalf("reading the log file: %v", err)
+	}
+
+	return fmt.Sprint(recovered), string(output)
+}
+
+//nolint:paralleltest // It replaces os.Args.
+func TestMainStartFails(t *testing.T) {
 	tests := []struct {
 		name     string
-		env      string
+		env      map[string]string
 		expected string
 	}{
-		{name: "config", env: "LDDDNS_GOPS=maybe", expected: "could not read environment config"},
-		{name: "docker", env: client.EnvOverrideHost + "=invalid", expected: "cannot create docker client"},
-		{name: "dbus", env: "DBUS_SYSTEM_BUS_ADDRESS=invalid", expected: "cannot get dbus system bus"},
+		{
+			name:     "config",
+			env:      map[string]string{"LDDDNS_GOPS": "maybe"},
+			expected: "could not read environment config",
+		},
+		{
+			name:     "config file",
+			env:      map[string]string{"CONFIGURATION_DIRECTORY": writeConfigFile(t, "gops: maybe\n")},
+			expected: "could not parse config file",
+		},
+		{name: "docker", expected: "cannot create docker client"},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			t.Parallel()
-
-			cmd, stderr := mainCommand(t, "start", client.EnvOverrideHost+"=tcp://127.0.0.1:1", testCase.env)
-
-			// The test framework prints the panic to stdout.
-			cmd.Stdout = stderr
-
-			err := cmd.Run()
-			if err == nil {
-				t.Error("Expected ldddns to fail")
-			}
-
-			if !strings.Contains(stderr.String(), testCase.expected) {
-				t.Errorf("Expected the output to contain %q, got %q", testCase.expected, stderr)
+			got, _ := mainPanic(t, testCase.env)
+			if !strings.Contains(got, testCase.expected) {
+				t.Errorf("Expected a panic with %q, got %q", testCase.expected, got)
 			}
 		})
 	}
 }
 
-// TestMainUnknownLookup tests that ldddns warns about a misspelled lookup. The
-// invalid Docker host stops ldddns after the warning.
-func TestMainUnknownLookup(t *testing.T) {
+// TestMainStartFailsDBus runs in a child process, because main handles signals
+// when it connects to D-Bus.
+func TestMainStartFailsDBus(t *testing.T) {
 	t.Parallel()
 
 	cmd, stderr := mainCommand(t, "start",
-		client.EnvOverrideHost+"=invalid",
-		"LDDDNS_HOSTNAME_LOOKUP=env:VIRTUAL_HOST,containername",
+		client.EnvOverrideHost+"=tcp://127.0.0.1:1",
+		"DBUS_SYSTEM_BUS_ADDRESS=invalid",
 	)
+
+	// The test framework prints the panic to stdout.
+	cmd.Stdout = stderr
 
 	err := cmd.Run()
 	if err == nil {
 		t.Error("Expected ldddns to fail")
 	}
 
-	expected := `<4>Ignoring unknown value "containername" in LDDDNS_HOSTNAME_LOOKUP`
-	if got := stderr.String(); !strings.Contains(got, expected) || strings.Count(got, "unknown value") != 1 {
+	expected := "cannot get dbus system bus"
+	if !strings.Contains(stderr.String(), expected) {
+		t.Errorf("Expected the output to contain %q, got %q", expected, stderr)
+	}
+}
+
+// TestMainUnknownLookup tests that ldddns warns about a misspelled lookup.
+//
+//nolint:paralleltest // It replaces os.Args.
+func TestMainUnknownLookup(t *testing.T) {
+	_, got := mainPanic(t, map[string]string{"LDDDNS_HOSTNAME_LOOKUP": "env:VIRTUAL_HOST,containername"})
+
+	expected := `<4>Ignoring unknown hostname lookup "containername"`
+	if !strings.Contains(got, expected) || strings.Count(got, "unknown hostname lookup") != 1 {
 		t.Errorf("Expected only the warning %q, got %q", expected, got)
+	}
+}
+
+// TestMainEmptyLookup tests that ldddns warns when no container gets a
+// hostname. The YAML decoder drops the empty item in the list.
+//
+//nolint:paralleltest // It replaces os.Args.
+func TestMainEmptyLookup(t *testing.T) {
+	_, got := mainPanic(t, map[string]string{
+		"CONFIGURATION_DIRECTORY": writeConfigFile(t, "hostname_lookup:\n  -\n"),
+	})
+
+	expected := "<4>The hostname lookup is empty"
+	if !strings.Contains(got, expected) {
+		t.Errorf("Expected the warning %q, got %q", expected, got)
 	}
 }
 

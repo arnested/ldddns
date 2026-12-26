@@ -12,6 +12,7 @@ ExecStart=/usr/libexec/ldddns start
 Restart=on-failure
 SupplementaryGroups=docker
 CapabilityBoundingSet=
+ConfigurationDirectory=ldddns
 DevicePolicy=closed
 IPAddressDeny=any
 LockPersonality=yes

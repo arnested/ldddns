@@ -16,7 +16,6 @@ import (
 	"github.com/godbus/dbus/v5"
 	"github.com/google/gops/agent"
 	"github.com/holoplot/go-avahi"
-	"github.com/kelseyhightower/envconfig"
 	"github.com/moby/moby/client"
 	"ldddns.arnested.dk/internal/hostname"
 	"ldddns.arnested.dk/internal/log"
@@ -33,15 +32,6 @@ var (
 	version string
 )
 
-// Config is the configuration used to create hostnams for containers.
-//
-//nolint:lll
-type Config struct {
-	Gops                      bool     `default:"false"                          json:"Gops"                      split_words:"true"`
-	HostnameLookup            []string `default:"env:VIRTUAL_HOST,containerName" json:"HostnameLookup"            split_words:"true"`
-	IgnoreDockerComposeOneoff bool     `default:"true"                           json:"IgnoreDockerComposeOneoff" split_words:"true"`
-}
-
 func main() {
 	version := getVersion()
 
@@ -55,15 +45,17 @@ func main() {
 	defer log.Logf(log.PriNotice, "Stopped ldddns %s.", version)
 
 	// Setup stuff.
-	var config Config
-
-	err := envconfig.Process("ldddns", &config)
+	config, err := loadConfig(configDir())
 	if err != nil {
-		panic(fmt.Errorf("could not read environment config: %w", err))
+		panic(fmt.Errorf("could not load config: %w", err))
+	}
+
+	if len(config.HostnameLookup) == 0 {
+		log.Logf(log.PriWarning, "The hostname lookup is empty, so no container gets a hostname")
 	}
 
 	for _, lookup := range hostname.UnknownLookups(config.HostnameLookup) {
-		log.Logf(log.PriWarning, "Ignoring unknown value %q in LDDDNS_HOSTNAME_LOOKUP", lookup)
+		log.Logf(log.PriWarning, "Ignoring unknown hostname lookup %q", lookup)
 	}
 
 	defer gops(config.Gops)()

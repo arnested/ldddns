@@ -38,15 +38,15 @@ You can configure where the service should look for hostnames:
 * Labels (configured with `label:<label.name>`) - several hostnames
   can be separated by spaces or commas.
 
-You configure it be setting the environment variable
-`LDDDNS_HOSTNAME_LOOKUP` in a systemd unit override file.
+You configure `ldddns` in the file `/etc/ldddns/config.yaml`. For
+example:
 
-For example, you could create a file named
-`/etc/systemd/system/ldddns.service.d/override.conf` with the content:
-
-```ini
-[Service]
-Environment=LDDDNS_HOSTNAME_LOOKUP=env:VIRTUAL_HOST,label:org.example.my.hostname,env:OTHER_VAR,containerName
+```yaml
+hostname_lookup:
+  - env:VIRTUAL_HOST
+  - label:org.example.my.hostname
+  - env:OTHER_VAR
+  - containerName
 ```
 
 This will create a hostname for all hostnames in the `VIRTUAL_HOST`
@@ -55,19 +55,50 @@ environment variable, the `org.example.my.hostname` label, the
 
 The first hostname found will be broadcast as a DNS-SD service.
 
-If `LDDDNS_HOSTNAME_LOOKUP` contains a value that `ldddns` does not
-know, `ldddns` logs a warning when it starts and ignores the value.
+If `hostname_lookup` contains a value that `ldddns` does not know,
+`ldddns` logs a warning when it starts and ignores the value.
 
-Containers started with `docker-compose run` are ignored by
-default. You can included them by setting the environment variable
-`LDDDNS_IGNORE_DOCKER_COMPOSE_ONEOFF` to `false`.
+Containers started with `docker compose run` are ignored by default. To
+include them, set `ignore_docker_compose_oneoff` to `false`.
 
-The default configuration is the equivalent of setting:
+After you change the file, restart the service:
+
+```console
+sudo systemctl restart ldddns.service
+```
+
+The default configuration is the equivalent of this file:
+
+```yaml
+hostname_lookup:
+  - env:VIRTUAL_HOST
+  - containerName
+ignore_docker_compose_oneoff: true
+gops: false
+```
+
+If the file does not exist, `ldddns` uses the defaults. If the file is
+not valid or contains an unknown setting, `ldddns` logs an error and does
+not start.
+
+### Environment variables
+
+You can also set the configuration with environment variables in a
+systemd unit override file. An environment variable replaces the setting
+in `/etc/ldddns/config.yaml`:
+
+| Setting                        | Environment variable                  |
+| ------------------------------ | ------------------------------------- |
+| `hostname_lookup`              | `LDDDNS_HOSTNAME_LOOKUP`              |
+| `ignore_docker_compose_oneoff` | `LDDDNS_IGNORE_DOCKER_COMPOSE_ONEOFF` |
+| `gops`                         | `LDDDNS_GOPS`                         |
+
+To make the override file, run `sudo systemctl edit ldddns.service`.
+Separate the items of a list with commas:
 
 ```ini
 [Service]
 Environment=LDDDNS_HOSTNAME_LOOKUP=env:VIRTUAL_HOST,containerName
-Environment=LDDDNS_IGNORE_DOCKER_COMPOSE_ONEOFF=true
 ```
 
 ### Labels on a container
@@ -108,12 +139,12 @@ service.
 
 `ldddns` can run an agent for [gops](https://github.com/google/gops), a
 tool that examines Go processes. The agent is off by default. It listens
-on a local TCP port, and the systemd unit blocks TCP. If you turn the
-agent on, allow local TCP in the override file too:
+on a local TCP port, and the systemd unit blocks TCP. To turn the agent
+on, set `gops` to `true` in `/etc/ldddns/config.yaml`. Then allow local
+TCP in a systemd unit override file:
 
 ```ini
 [Service]
-Environment=LDDDNS_GOPS=true
 Environment=GOPS_CONFIG_DIR=/run/ldddns
 RuntimeDirectory=ldddns
 PrivateNetwork=no

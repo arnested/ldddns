@@ -55,6 +55,13 @@ nfpms:
       - src: systemd/ldddns.service
         dst: /lib/systemd/system/ldddns.service
 
+      - src: deb/config.yaml
+        dst: /etc/ldddns/config.yaml
+        # Keep the changes that a user makes to this file.
+        type: config|noreplace
+        file_info:
+          mode: 0644
+
       - src: deb/ldddns.sources
         dst: /etc/apt/sources.list.d/ldddns.sources
         # Keep the changes that a user makes to this file.
