@@ -15,20 +15,20 @@ jobs:
     name: Stable
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: arnested/go-version-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: arnested/go-version-action@e6ce5a53395a1a675a61bf66005d3531c025a654  # v2.1.10
         id: go-version
         with:
           patch-level: true
       - name: Setup Go ${{ steps.go-version.outputs.latest }}
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version: ${{ steps.go-version.outputs.latest }}
       - run: go mod edit -go ${{ steps.go-version.outputs.latest }}
       - run: go fix ./...
       - run: git diff
       - name: "Create pull request"
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03  # v8.1.4
         with:
           commit-message: |
             Update Go version to ${{ steps.go-version.outputs.latest }}
@@ -46,12 +46,12 @@ jobs:
     name: Unstable
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: arnested/go-version-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: arnested/go-version-action@e6ce5a53395a1a675a61bf66005d3531c025a654  # v2.1.10
         id: go-version-stable
         with:
           patch-level: true
-      - uses: arnested/go-version-action@v2
+      - uses: arnested/go-version-action@e6ce5a53395a1a675a61bf66005d3531c025a654  # v2.1.10
         id: go-version-unstable
         with:
           patch-level: true
@@ -64,7 +64,7 @@ jobs:
           echo "URL=https://tip.golang.org/doc/go$(sed -E 's/([0-9]+\.[0-9]+).*/\1/' <<< '${{ steps.go-version-unstable.outputs.latest }}')" >> $GITHUB_OUTPUT
       - name: Setup Go ${{ steps.go-version-unstable.outputs.latest }}
         if: steps.go-version-unstable.outputs.latest != steps.go-version-stable.outputs.latest
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version: ${{ steps.go-version-unstable.outputs.latest }}
       - run: go mod edit -go ${{ steps.go-version-unstable.outputs.latest }}
@@ -74,7 +74,7 @@ jobs:
       - run: git diff
         if: steps.go-version-unstable.outputs.latest != steps.go-version-stable.outputs.latest
       - name: "Create pull request"
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03  # v8.1.4
         with:
           draft: true
           commit-message: |
