@@ -1,3 +1,5 @@
+.jekyll-cache
+/_site
 /changelog.yml
 /coverage.txt
 /dist

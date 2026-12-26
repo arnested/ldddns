@@ -1,0 +1,299 @@
+:root {
+  --paper: #fff;
+  --ink: #111;
+  --quiet: #595959;
+  --panel: #f2f2ef;
+  --rule: #d4d4cf;
+  --link: #0a55b5;
+  --mono: ui-monospace, "SF Mono", "DejaVu Sans Mono", Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121212;
+    --ink: #f1f1ee;
+    --quiet: #a8a8a3;
+    --panel: #1f1f1e;
+    --rule: #3a3a38;
+    --link: #8fbdff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.6 system-ui, -apple-system, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 48rem;
+  padding: 0 1.25rem;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  scroll-margin-top: 1rem;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2rem, 7vw, 3.25rem);
+  letter-spacing: -0.025em;
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: 1.6rem;
+  letter-spacing: -0.01em;
+  margin: 3.5rem 0 0.75rem;
+}
+
+h3 {
+  font-size: 1.15rem;
+  margin: 2rem 0 0.5rem;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 1rem;
+}
+
+ul,
+ol {
+  padding-left: 1.25rem;
+}
+
+li {
+  margin-bottom: 0.5rem;
+}
+
+code {
+  background: var(--panel);
+  border-radius: 0.2em;
+  font: 0.9em/1.5 var(--mono);
+  overflow-wrap: break-word;
+  padding: 0.1em 0.3em;
+}
+
+pre {
+  background: var(--panel);
+  border-left: 4px solid var(--ink);
+  margin: 0 0 1.25rem;
+  overflow-x: auto;
+  padding: 0.9rem 1rem;
+}
+
+pre code {
+  background: none;
+  overflow-wrap: normal;
+  padding: 0;
+}
+
+.console code::before,
+.language-console code::before {
+  color: var(--quiet);
+  content: "$ ";
+  user-select: none;
+}
+
+/* The button is next to the command, so it never covers a long one. */
+.copyable {
+  align-items: flex-start;
+  background: var(--panel);
+  display: flex;
+  margin: 0 0 1.25rem;
+}
+
+.copyable pre {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+
+.copyable button {
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 0.2em;
+  color: var(--quiet);
+  cursor: pointer;
+  font: 0.85rem/1.4 system-ui, -apple-system, sans-serif;
+  margin: 0.75rem;
+  min-width: 4.25rem;
+  padding: 0.2rem 0.5rem;
+}
+
+.copyable button:hover {
+  border-color: var(--quiet);
+  color: var(--ink);
+}
+
+table {
+  border-collapse: collapse;
+  display: block;
+  margin: 0 0 1.25rem;
+  overflow-x: auto;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.5rem 1.5rem 0.5rem 0;
+  text-align: left;
+}
+
+/* The name plates have the same look as the favicon. */
+.plate {
+  border: 4px solid currentcolor;
+  color: var(--ink);
+  display: inline-block;
+  font: 700 1.05rem/1.2 var(--mono);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0.5em 0.7em;
+  text-decoration: none;
+}
+
+a.plate:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+header.site {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  justify-content: space-between;
+  padding: 1.25rem 0;
+}
+
+header.site .name {
+  color: inherit;
+  font: 700 1.1rem/1.6 var(--mono);
+  text-decoration: none;
+}
+
+header.site nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+header.site nav a {
+  color: inherit;
+}
+
+header.site [aria-current] {
+  font-weight: 700;
+}
+
+main {
+  padding: clamp(1.5rem, 6vw, 3.5rem) 0 2rem;
+}
+
+.hero .plate {
+  font-size: clamp(1.15rem, 5.5vw, 2rem);
+  margin-bottom: 2rem;
+}
+
+.hero .plate span {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.lead {
+  font-size: 1.25rem;
+  max-width: 36rem;
+}
+
+.note {
+  color: var(--quiet);
+  font-size: 0.95rem;
+}
+
+.example {
+  align-items: center;
+  display: grid;
+  gap: 1.25rem 2rem;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.example pre {
+  margin: 0;
+}
+
+.names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.names li:last-child {
+  margin: 0;
+}
+
+.reasons {
+  display: grid;
+  gap: 1.75rem 2.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 1.25rem 0 0;
+}
+
+.reasons dt {
+  font-weight: 700;
+}
+
+.reasons dd {
+  margin: 0.25rem 0 0;
+}
+
+#markdown-toc {
+  border-bottom: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
+  list-style: none;
+  margin: 2rem 0;
+  padding: 1rem 0;
+}
+
+#markdown-toc ul {
+  margin: 0;
+  list-style: none;
+}
+
+#markdown-toc li {
+  margin: 0.2rem 0;
+}
+
+footer.site {
+  border-top: 1px solid var(--rule);
+  color: var(--quiet);
+  font-size: 0.9rem;
+  margin-top: 3rem;
+  padding: 1.5rem 0 2.5rem;
+}
+
+@media (max-width: 38rem) {
+  .example,
+  .reasons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
