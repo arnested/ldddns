@@ -10,7 +10,7 @@ require (
 	github.com/google/gops v0.3.29
 	github.com/holoplot/go-avahi v1.1.0
 	github.com/kelseyhightower/envconfig v1.4.0
-	github.com/moby/moby/api v1.57.0
+	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.3
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/net v0.65.0
