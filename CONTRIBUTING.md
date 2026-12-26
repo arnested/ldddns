@@ -1,4 +1,18 @@
-# Developer Certificate of Origin
+# Contributing
+
+Open a pull request against the `main` branch.
+
+A pull request must meet these requirements:
+
+* New behavior and bug fixes have tests.
+* `go test ./...` passes.
+* `golangci-lint run .` reports no problems.
+* The [pre-commit](https://pre-commit.com/) hooks pass. Run them with
+  `pre-commit run --all-files`.
+* You accept the Developer Certificate of Origin below. The CLA assistant asks
+  you to do this in your first pull request.
+
+## Developer Certificate of Origin
 
 ```text
 Version 1.1
