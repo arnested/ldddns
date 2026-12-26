@@ -5,6 +5,11 @@ ignore-from-file:
   - .gitignore
 
 rules:
+  comments:
+    # A user removes only the "#" to turn on a setting in this file, so there is
+    # no space after it.
+    ignore: |
+      /deb/config.yaml
   indentation:
     spaces: 2
   line-length: disable
